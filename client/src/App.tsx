@@ -38,16 +38,19 @@ const ProtectedRoute = ({ component: Component, ...rest }: any) => {
 
 function App() {
   const [location] = useLocation();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const userId = user?.id;
-
+  const isAuthPage =
+    location === "/login" || location === "/register";
+  const showSidebar =
+    !isLoading && isAuthenticated && !!user && !isAuthPage;
   return (
     <TooltipProvider>
       <AnimationProvider>
         <div className="min-h-screen flex flex-col md:flex-row bg-[#121212] text-white">
-          {isAuthenticated && <Sidebar activePath={location} />}
+          {showSidebar && <Sidebar activePath={location} />}
           
-          <main className={`flex-1 ${isAuthenticated ? 'md:ml-64' : ''} min-h-screen bg-[#121212]`}>
+          <main className={`flex-1 ${showSiderbar ? 'md:ml-64' : ''} min-h-screen bg-[#121212]`}>
             <Switch>
               <Route path="/login" component={Login} />
               <Route path="/register" component={Register} />
