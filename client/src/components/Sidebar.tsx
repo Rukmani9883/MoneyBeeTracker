@@ -1,7 +1,7 @@
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface SidebarProps {
   activePath: string;
@@ -10,7 +10,6 @@ interface SidebarProps {
 const Sidebar = ({ activePath }: SidebarProps) => {
   const { toast } = useToast();
   const { user } = useAuth();
-  const [, navigate] = useLocation();
   
   const handleLogout = async () => {
     try {
@@ -23,11 +22,12 @@ const Sidebar = ({ activePath }: SidebarProps) => {
         description: "You have been logged out successfully",
       });
       
-      // Invalidate the query client by navigating
-      navigate("/login");
-      
-      // Force reload to clear the query cache
-      window.location.reload();
+      // Cancel pending requests and clear account data
+      await queryClient.cancelQueries();
+      queryClient.clear();
+
+      // Redirect to login and reset application state
+      window.location.replace("/login");
     } catch (error) {
       toast({
         title: "Error",
