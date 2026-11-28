@@ -155,7 +155,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
     // Some older frontend requests still include userId as a query parameter.
     // The handlers use the session ID instead, so the query value is ignored.
-    if (recordId && /^\d+$/.test(recordId) && recordLoaders[resource]) {
+     if (recordId && recordLoaders[resource] &&
+      !["monthly", "recent", "upcoming", "owed-by-user", "owed-to-user"].includes(recordId)) {
+       if (!/^[1-9]\d*$/.test(recordId) ||
+           !Number.isSafeInteger(Number(recordId))) {
+         return res.status(400).json({
+           message: "Invalid record ID"
+         });
+       }
       try {
         const record = await recordLoaders[resource](Number(recordId));
         if (!record || record.userId !== req.session.userId) {
