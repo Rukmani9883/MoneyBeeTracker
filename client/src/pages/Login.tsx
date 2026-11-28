@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { queryClient } from "@/lib/queryClient";
 import { GiHoneycomb } from "react-icons/gi";
 
 export default function Login() {
@@ -28,7 +28,6 @@ export default function Login() {
 
     setLoading(true);
     try {
-      console.log("Attempting login with:", { username });
       
       // Use fetch directly for better error handling
       const response = await fetch("/api/auth/login", {
@@ -40,18 +39,15 @@ export default function Login() {
         credentials: 'include',
       });
 
-      console.log("Login response status:", response.status);
       const data = await response.json();
-      console.log("Login response data:", data);
       
       if (!response.ok) {
         throw new Error(data.message || "Failed to login");
       }
       
-      // Log additional information from the enhanced response
-      if (data.sessionInfo) {
-        console.log("Session information received:", data.sessionInfo);
-      }
+     // Cancel pending requests and clear previous account data
+      await queryClient.cancelQueries();
+      queryClient.clear();
       
       toast({
         title: "Success",
