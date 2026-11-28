@@ -91,6 +91,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // prefix all routes with /api
   const api = "/api";
 
+  // Prevent direct access to the permanent Demo account.
+  app.use(api, async (req: Request, res: Response, next: NextFunction) => {
+  const userId = req.session?.userId;
+
+  if (!userId) {
+    return next();
+  }
+
+  try {
+    const user = await storage.getUser(userId);
+
+    if (!user || (user.username === "Demo" && user.isPermanent)) {
+      return req.session.destroy((err) => {
+        if (err) {
+          console.error("Session destruction failed:", err);
+          return res.status(500).json({
+            message: "Unable to invalidate session",
+          });
+        }
+
+        res.clearCookie("connect.sid", { path: "/" });
+
+        return res.status(401).json({
+          message: "Unauthorized",
+        });
+      });
+    }
+
+    return next();
+  } catch (error) {
+    console.error("Session validation failed:", error);
+
+    return res.status(500).json({
+      message: "Unable to validate session",
+    });
+  }
+});
+
   // All financial endpoints require a valid session and must only access its records.
   // This guard is registered before every financial route.
   const financialResources = new Set([
