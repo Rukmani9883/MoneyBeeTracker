@@ -50,7 +50,7 @@ function App() {
         <div className="min-h-screen flex flex-col md:flex-row bg-[#121212] text-white">
           {showSidebar && <Sidebar activePath={location} />}
           
-          <main className={`flex-1 ${showSiderbar ? 'md:ml-64' : ''} min-h-screen bg-[#121212]`}>
+          <main className={`flex-1 ${showSidebar ? 'md:ml-64' : ''} min-h-screen bg-[#121212]`}>
             <Switch>
               <Route path="/login" component={Login} />
               <Route path="/register" component={Register} />
