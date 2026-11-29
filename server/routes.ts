@@ -584,6 +584,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const id = parseInt(req.params.id);
       const { userId: _ignoredUserId, id: _ignoredId, ...expenseData } = req.body;
+
+      // Convert date string to Date object before updating
+      if (expenseData.date !== undefined) {
+        if (typeof expenseData.date !== "string") {
+          return res.status(400).json({ message: "Invalid expense date" });
+        }
+      
+        const parsedDate = new Date(expenseData.date);
+      
+        if (isNaN(parsedDate.getTime())) {
+          return res.status(400).json({ message: "Invalid expense date" });
+        }
+        expenseData.date = parsedDate;
+      }
       const updatedExpense = await storage.updateExpense(id, expenseData);
       
       if (!updatedExpense) {
