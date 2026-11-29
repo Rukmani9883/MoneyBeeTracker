@@ -937,12 +937,34 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateIncome(id: number, incomeUpdate: Partial<InsertIncome>): Promise<Income | undefined> {
-    const [updatedIncome] = await db
-      .update(incomes)
-      .set(incomeUpdate)
-      .where(eq(incomes.id, id))
-      .returning();
-    return updatedIncome;
+    return db.transaction(async (tx) => {
+      const [updatedIncome] = await tx
+        .update(incomes)
+        .set(incomeUpdate)
+        .where(eq(incomes.id, id))
+        .returning();
+
+      if (!updatedIncome) return undefined;
+
+      // Synchronize the related transaction
+      await tx
+        .update(transactions)
+        .set({
+          amount: updatedIncome.amount,
+          description: updatedIncome.name,
+          date: updatedIncome.date,
+          category: updatedIncome.category
+        })
+        .where(
+          and(
+            eq(transactions.userId, updatedIncome.userId),
+            eq(transactions.type, "income"),
+            eq(transactions.sourceId, id)
+          )
+        );
+  
+      return updatedIncome;
+    });
   }
 
   async deleteIncome(id: number): Promise<boolean> {
@@ -1032,12 +1054,34 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateExpense(id: number, expenseUpdate: Partial<InsertExpense>): Promise<Expense | undefined> {
-    const [updatedExpense] = await db
-      .update(expenses)
-      .set(expenseUpdate)
-      .where(eq(expenses.id, id))
-      .returning();
-    return updatedExpense;
+    return db.transaction(async (tx) => {
+      const [updatedExpense] = await tx
+        .update(expenses)
+        .set(expenseUpdate)
+        .where(eq(expenses.id, id))
+        .returning();
+  
+      if (!updatedExpense) return undefined;
+  
+      // Synchronize the related transaction
+      await tx
+        .update(transactions)
+        .set({
+          amount: updatedExpense.amount,
+          description: updatedExpense.name,
+          date: updatedExpense.date,
+          category: updatedExpense.category
+        })
+        .where(
+          and(
+            eq(transactions.userId, updatedExpense.userId),
+            eq(transactions.type, "expense"),
+            eq(transactions.sourceId, id)
+          )
+        );
+  
+      return updatedExpense;
+    });
   }
 
   async deleteExpense(id: number): Promise<boolean> {
@@ -1271,12 +1315,33 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateDebt(id: number, debtUpdate: Partial<InsertDebt>): Promise<Debt | undefined> {
-    const [updatedDebt] = await db
-      .update(debts)
-      .set(debtUpdate)
-      .where(eq(debts.id, id))
-      .returning();
-    return updatedDebt;
+    return db.transaction(async (tx) => {
+      const [updatedDebt] = await tx
+        .update(debts)
+        .set(debtUpdate)
+        .where(eq(debts.id, id))
+        .returning();
+  
+      if (!updatedDebt) return undefined;
+  
+      // Synchronize the related transaction
+      await tx
+        .update(transactions)
+        .set({
+          amount: updatedDebt.totalAmount,
+          description: updatedDebt.name,
+          category: updatedDebt.category
+        })
+        .where(
+          and(
+            eq(transactions.userId, updatedDebt.userId),
+            eq(transactions.type, "debt"),
+            eq(transactions.sourceId, id)
+          )
+        );
+  
+      return updatedDebt;
+    });
   }
 
   async deleteDebt(id: number): Promise<boolean> {
@@ -1370,12 +1435,34 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateBill(id: number, billUpdate: Partial<InsertBill>): Promise<Bill | undefined> {
-    const [updatedBill] = await db
-      .update(bills)
-      .set(billUpdate)
-      .where(eq(bills.id, id))
-      .returning();
-    return updatedBill;
+    return db.transaction(async (tx) => {
+      const [updatedBill] = await tx
+        .update(bills)
+        .set(billUpdate)
+        .where(eq(bills.id, id))
+        .returning();
+  
+      if (!updatedBill) return undefined;
+  
+      // Synchronize the related transaction
+      await tx
+        .update(transactions)
+        .set({
+          amount: updatedBill.amount,
+          description: updatedBill.name,
+          date: updatedBill.dueDate,
+          category: updatedBill.category
+        })
+        .where(
+          and(
+            eq(transactions.userId, updatedBill.userId),
+            eq(transactions.type, "bill"),
+            eq(transactions.sourceId, id)
+          )
+        );
+  
+      return updatedBill;
+    });
   }
 
   async deleteBill(id: number): Promise<boolean> {
