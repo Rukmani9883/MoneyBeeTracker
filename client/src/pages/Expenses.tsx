@@ -128,15 +128,26 @@ const ExpensesPage = ({ userId }: ExpensesPageProps) => {
   };
 
   // Data for weekly expenses chart
-  const weeklyData = [
-    { name: 'Mon', amount: 120 },
-    { name: 'Tue', amount: 85 },
-    { name: 'Wed', amount: 100 },
-    { name: 'Thu', amount: 75 },
-    { name: 'Fri', amount: 180 },
-    { name: 'Sat', amount: 220 },
-    { name: 'Sun', amount: 160 },
-  ];
+// Calculate expenses by weekday for the selected month
+const weeklyData = [
+  { name: 'Mon', amount: 0 },
+  { name: 'Tue', amount: 0 },
+  { name: 'Wed', amount: 0 },
+  { name: 'Thu', amount: 0 },
+  { name: 'Fri', amount: 0 },
+  { name: 'Sat', amount: 0 },
+  { name: 'Sun', amount: 0 },
+];
+
+expenses?.forEach((expense) => {
+  const date = new Date(expense.date);
+  const day = date.getDay();
+  const index = (day + 6) % 7;
+
+  if (!isNaN(date.getTime())) {
+    weeklyData[index].amount += expense.amount;
+  }
+});
 
   return (
     <>
@@ -322,7 +333,7 @@ const ExpensesPage = ({ userId }: ExpensesPageProps) => {
                           tick={{ fill: '#CCCCCC' }} 
                           tickLine={{ stroke: '#2D2D2D' }}
                           axisLine={{ stroke: '#2D2D2D' }}
-                          tickFormatter={(value) => `$${value}`}
+                          tickFormatter={(value) => `₹${value}`}
                         />
                         <Tooltip 
                           formatter={(value) => formatCurrency(value as number)}
