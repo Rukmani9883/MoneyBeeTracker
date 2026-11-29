@@ -191,12 +191,12 @@ expenses?.forEach((expense) => {
                   >
                     Categories
                   </TabsTrigger>
-                  <TabsTrigger 
-                    value="By Weekday" 
-                    className="data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
-                  >
-                    Weekly
-                  </TabsTrigger>
+                 <TabsTrigger 
+                   value="weekly" 
+                   className="data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
+                   >
+                   By Weekday
+                 </TabsTrigger>
                 </TabsList>
                 
                 <TabsContent value="all" className="mt-4">
