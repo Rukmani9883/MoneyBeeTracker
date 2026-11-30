@@ -1005,8 +1005,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMonthlyIncome(userId: number, month: number, year: number): Promise<Income[]> {
-    const startDate = new Date(year, month - 1, 1);
-    const endDate = new Date(year, month, 0);
+    const IST_OFFSET = 330 * 60 * 1000;
+    
+    const startDate = new Date(
+      Date.UTC(year, month - 1, 1) - IST_OFFSET
+    );
+    
+    const endDate = new Date(
+      Date.UTC(year, month, 1) - IST_OFFSET
+    );
     
     return db
       .select()
@@ -1015,7 +1022,7 @@ export class DatabaseStorage implements IStorage {
         and(
           eq(incomes.userId, userId),
           gte(incomes.date, startDate),
-          lte(incomes.date, endDate)
+          lt(incomes.date, endDate)
         )
       );
   }
@@ -1122,8 +1129,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMonthlyExpenses(userId: number, month: number, year: number): Promise<Expense[]> {
-    const startDate = new Date(year, month - 1, 1);
-    const endDate = new Date(year, month, 0);
+    const IST_OFFSET = 330 * 60 * 1000;
+    
+    const startDate = new Date(
+      Date.UTC(year, month - 1, 1) - IST_OFFSET
+    );
+    
+    const endDate = new Date(
+      Date.UTC(year, month, 1) - IST_OFFSET
+    );
     
     return db
       .select()
@@ -1132,7 +1146,7 @@ export class DatabaseStorage implements IStorage {
         and(
           eq(expenses.userId, userId),
           gte(expenses.date, startDate),
-          lte(expenses.date, endDate)
+          lt(expenses.date, endDate)
         )
       );
   }
@@ -1621,8 +1635,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMonthlyTransactions(userId: number, month: number, year: number): Promise<Transaction[]> {
-    const startDate = new Date(Date.UTC(year, month - 1, 1));
-    const endDate = new Date(Date.UTC(year, month, 1));
+    const IST_OFFSET = 330 * 60 * 1000;
+    
+    const startDate = new Date(
+      Date.UTC(year, month - 1, 1) - IST_OFFSET
+    );
+    
+    const endDate = new Date(
+      Date.UTC(year, month, 1) - IST_OFFSET
+    );
   
     return db
       .select()
