@@ -497,42 +497,77 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get(`${api}/expenses`, async (req: Request, res: Response) => {
     try {
       const userId = req.session.userId!;
-      if (isNaN(userId)) {
-        return res.status(400).json({ message: "Invalid user ID" });
+  
+      const month = Number(req.query.month);
+      const year = Number(req.query.year);
+  
+      const hasPeriod =
+        req.query.month !== undefined ||
+        req.query.year !== undefined;
+  
+      if (
+        hasPeriod &&
+        (!Number.isInteger(month) ||
+          month < 1 ||
+          month > 12 ||
+          !Number.isInteger(year))
+      ) {
+        return res.status(400).json({
+          message: "Invalid month or year"
+        });
       }
-      
-      // Check if month and year are provided for filtering
-      // Note: Frontend sends 1-based month, but JS Date uses 0-based month
-      const month = req.query.month !== undefined ? parseInt(req.query.month as string) - 1 : undefined;
-      const year = req.query.year !== undefined ? parseInt(req.query.year as string) : undefined;
-      
-      let expenses;
-      
-      try {
-        // Get all expenses first
-        expenses = await storage.getExpenses(userId);
-        
-        // If month and year are provided, filter the expenses
-        if (month !== undefined && year !== undefined && !isNaN(month) && !isNaN(year) && month >= 0 && month < 12) {
-          console.log(`Filtering expenses for month ${month + 1} and year ${year}`);
-          
-          // Filter expenses by date in the specified month and year
-          expenses = expenses.filter(expense => {
-            if (!expense.date) return false;
-            
-            const expenseDate = new Date(expense.date);
-            return expenseDate.getMonth() === month && expenseDate.getFullYear() === year;
-          });
-        }
-        
-        return res.status(200).json(expenses);
-      } catch (err: any) {
-        console.error("Error processing expenses:", err);
-        return res.status(200).json([]); // Return empty array on error
+  
+      const regularExpenses = hasPeriod
+        ? await storage.getMonthlyExpenses(userId, month, year)
+        : await storage.getExpenses(userId);
+  
+      if (req.query.includeBillPayments !== "true") {
+        return res.status(200).json(regularExpenses);
       }
+  
+      const monthlyTransactions = hasPeriod
+        ? await storage.getMonthlyTransactions(userId, month, year)
+        : await storage.getTransactions(userId);
+  
+      const billExpenses = monthlyTransactions
+        .filter(transaction => transaction.type === "bill")
+        .map(transaction => ({
+          id: -transaction.id,
+          userId: transaction.userId,
+          name: transaction.description,
+          amount: transaction.amount,
+          category: transaction.category || "Bills",
+          date: transaction.date,
+          recurring: false,
+          frequency: null,
+          notes: "Paid through Bill Reminder",
+          isBillPayment: true
+        }));
+  
+      const combinedExpenses = [
+        ...regularExpenses.map(expense => ({
+          ...expense,
+          isBillPayment: false
+        })),
+        ...billExpenses
+      ];
+  
+      combinedExpenses.sort((a, b) => {
+        const dateDifference =
+          new Date(b.date).getTime() -
+          new Date(a.date).getTime();
+  
+        return dateDifference || b.id - a.id;
+      });
+  
+      return res.status(200).json(combinedExpenses);
+  
     } catch (error: any) {
-      console.error("Error in expenses endpoint:", error);
-      res.status(400).json({ message: error.message || "Error retrieving expenses" });
+      console.error("Error fetching expenses:", error);
+  
+      return res.status(500).json({
+        message: error.message || "Error retrieving expenses"
+      });
     }
   });
 
@@ -1373,6 +1408,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Calculate remaining savings after expenses and bills
       const totalOutflow = totalExpenses + billPayments;
+      // Get regular expenses for the selected month
+      const regularExpenses = await storage.getTotalExpenses(
+        userId, month, year
+      );
+      
+      // Get transactions for the selected month
+      const monthlyTransactions = await storage.getMonthlyTransactions(
+        userId, month, year
+      );
+      
+      // Calculate actual bill payments
+      const billPayments = monthlyTransactions
+        .filter(transaction => transaction.type === "bill")
+        .reduce((total, transaction) => total + transaction.amount, 0);
+      
+      // Include paid bills in total expenses
+      const totalExpenses = regularExpenses + billPayments;
+      
+      // Calculate savings without counting unpaid bills
+      // or deducting paid bills twice
+      const totalOutflow = totalExpenses;
       const savings = Math.max(0, totalIncome - totalOutflow);
       
       console.log(`Financial summary:
