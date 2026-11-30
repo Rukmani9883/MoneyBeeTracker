@@ -30,14 +30,18 @@ interface ExpenseData {
 const ExpenseChart = ({ userId, month, year }: ExpenseChartProps) => {
   const [chartData, setChartData] = useState<ExpenseData[]>([]);
   
-  // Get expenses by category
+  // Get regular expenses and paid bills by category
   const { data: expenses, isLoading } = useQuery({
-    queryKey: ['/api/expenses', userId, month, year],
+    queryKey: ['/api/expenses', userId, month, year, 'with-bills'],
     queryFn: async () => {
-      // API expects 1-based months
       const apiMonth = month + 1;
-      const res = await fetch(`/api/expenses?userId=${userId}&month=${apiMonth}&year=${year}`);
+  
+      const res = await fetch(
+        `/api/expenses?userId=${userId}&month=${apiMonth}&year=${year}&includeBillPayments=true`
+      );
+  
       if (!res.ok) throw new Error('Failed to fetch expenses');
+  
       return res.json();
     }
   });
@@ -57,8 +61,7 @@ const ExpenseChart = ({ userId, month, year }: ExpenseChartProps) => {
       
       // Sort categories by amount (highest to lowest)
       const sortedCategories = Object.entries(categoryData)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5); // Limit to top 5 categories for visualization
+        .sort((a, b) => b[1] - a[1]);
       
       // Calculate running total for waterfall chart
       let runningTotal = 0;
