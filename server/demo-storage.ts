@@ -14,18 +14,25 @@ import { eq } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 
-// Adjust sample dates to the current month.
+// Get the current calendar date in Indian Standard Time
+function getDemoCurrentDate() {
+  return new Date(Date.now() + 330 * 60 * 1000);
+}
+
+// Adjust sample dates to the current month in IST
 function adjustDemoDate(value: Date | string | null) {
   if (!value) return value;
 
   const originalDate = new Date(value);
-  const now = new Date();
+  const now = getDemoCurrentDate();
 
   const lastDay = new Date(
-    now.getUTCFullYear(),
-    now.getUTCMonth() + 1,
-    0
-  ).getDate();
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth() + 1,
+      0
+    )
+  ).getUTCDate();
 
   return new Date(
     Date.UTC(
@@ -57,7 +64,7 @@ export async function createTemporaryDemoUser(masterUserId: number) {
     const uniqueId = randomBytes(16).toString("hex");
     const randomPassword = randomBytes(32).toString("hex");
 
-    const now = new Date();
+    const now = getDemoCurrentDate();
     const currentYear = now.getUTCFullYear();
     const currentMonth = now.getUTCMonth() + 1;
 
