@@ -1316,9 +1316,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const transactions = await storage.getMonthlyTransactions(userId, month, year);
+   
+      // Sort transactions by date before applying the limit
+      const limitedTransactions = transactions
+        .sort((a, b) => {
+          const dateDifference =
+            new Date(b.date).getTime() -
+            new Date(a.date).getTime();
       
-      // Apply limit after getting all transactions
-      const limitedTransactions = transactions.slice(0, limit);
+          return dateDifference || b.id - a.id;
+        })
+        .slice(0, limit);
       
       res.status(200).json(limitedTransactions);
     } catch (error) {
