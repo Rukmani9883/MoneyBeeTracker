@@ -1391,23 +1391,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get total income for current month
       const totalIncome = await storage.getTotalIncome(userId, month, year);
       
-      // Get total expenses for current month
-      const totalExpenses = await storage.getTotalExpenses(userId, month, year);
-      
-      // Get bills due this month
-      const monthStartDate = new Date(year, month - 1, 1);
-      const monthEndDate = new Date(year, month, 0); // Last day of month
-      
-      const bills = await storage.getBills(userId);
-      const billsDueThisMonth = bills.filter(bill => {
-        const dueDate = new Date(bill.dueDate);
-        return dueDate >= monthStartDate && dueDate <= monthEndDate;
-      });
-      
-      const billPayments = billsDueThisMonth.reduce((total, bill) => total + bill.amount, 0);
-      
-      // Calculate remaining savings after expenses and bills
-      const totalOutflow = totalExpenses + billPayments;
       // Get regular expenses for the selected month
       const regularExpenses = await storage.getTotalExpenses(
         userId, month, year
