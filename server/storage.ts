@@ -8,7 +8,7 @@ import {
   bills, Bill, InsertBill,
   transactions, Transaction, InsertTransaction
 } from "@shared/schema";
-import { eq, and, gte, lte, desc, asc, count } from "drizzle-orm";
+import { eq, and, gte, lte, lt, desc, asc, count } from "drizzle-orm";
 import { db } from "./db";
 
 export interface IStorage {
@@ -1581,9 +1581,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMonthlyTransactions(userId: number, month: number, year: number): Promise<Transaction[]> {
-    const startDate = new Date(year, month - 1, 1);
-    const endDate = new Date(year, month, 0);
-    
+    const startDate = new Date(Date.UTC(year, month - 1, 1));
+    const endDate = new Date(Date.UTC(year, month, 1));
+  
     return db
       .select()
       .from(transactions)
@@ -1591,9 +1591,10 @@ export class DatabaseStorage implements IStorage {
         and(
           eq(transactions.userId, userId),
           gte(transactions.date, startDate),
-          lte(transactions.date, endDate)
+          lt(transactions.date, endDate)
         )
-      );
+      )
+      .orderBy(desc(transactions.date), desc(transactions.id));
   }
 
   // Enhanced clearAllData method for thorough data cleaning
