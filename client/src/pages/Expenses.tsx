@@ -5,6 +5,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Expense } from "@shared/schema";
+type ExpenseWithBillPayment = Expense & {
+  isBillPayment?: boolean;
+};
 import { apiRequest } from "@/lib/queryClient";
 import { formatCurrency, formatDateRelative } from "@/lib/utils";
 import {
@@ -52,14 +55,17 @@ const ExpensesPage = ({ userId }: ExpensesPageProps) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: expenses, isLoading } = useQuery<Expense[]>({
-    queryKey: ['/api/expenses', userId, selectedMonth, selectedYear],
+  const { data: expenses, isLoading } = useQuery<ExpenseWithBillPayment[]>({
+    queryKey: ['/api/expenses', userId, selectedMonth, selectedYear, 'with-bills'],
     queryFn: async () => {
-      // For JavaScript, months are 0-based (0 = January, 11 = December)
-      // But the API expects 1-based months, so we add 1 to selectedMonth
       const jsMonth = selectedMonth + 1;
-      const res = await fetch(`/api/expenses?userId=${userId}&month=${jsMonth}&year=${selectedYear}`);
+  
+      const res = await fetch(
+        `/api/expenses?userId=${userId}&month=${jsMonth}&year=${selectedYear}&includeBillPayments=true`
+      );
+  
       if (!res.ok) throw new Error('Failed to fetch expenses');
+  
       return res.json();
     }
   });
@@ -228,24 +234,31 @@ expenses?.forEach((expense) => {
                                 {formatCurrency(expense.amount)}
                               </TableCell>
                               <TableCell className="text-right">
-                                <div className="flex items-center justify-end space-x-2">
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon"
-                                    className="h-8 w-8 text-[#CCCCCC] hover:text-white hover:bg-[#2D2D2D]"
-                                    onClick={() => setEditingExpense(expense)}
-                                  >
-                                    <Pencil className="h-4 w-4" />
-                                  </Button>
-                                  <Button 
-                                    variant="ghost" 
-                                    size="icon"
-                                    className="h-8 w-8 text-[#CCCCCC] hover:text-[#F44336] hover:bg-[#2D2D2D]"
-                                    onClick={() => setDeletingExpenseId(expense.id)}
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </div>
+                                {expense.isBillPayment ? (
+                                  <span className="text-xs text-[#4CAF50]">
+                                    Paid Bill
+                                  </span>
+                                ) : (
+                                  <div className="flex items-center justify-end space-x-2">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-[#CCCCCC] hover:text-white hover:bg-[#2D2D2D]"
+                                      onClick={() => setEditingExpense(expense)}
+                                    >
+                                      <Pencil className="h-4 w-4" />
+                                    </Button>
+                              
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-[#CCCCCC] hover:text-[#F44336] hover:bg-[#2D2D2D]"
+                                      onClick={() => setDeletingExpenseId(expense.id)}
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                )}
                               </TableCell>
                             </TableRow>
                           ))}
