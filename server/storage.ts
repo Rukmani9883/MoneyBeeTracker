@@ -1417,25 +1417,40 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createBill(insertBill: InsertBill): Promise<Bill> {
-    const [bill] = await db.insert(bills).values(insertBill).returning();
-    
-    // Create a transaction record for this bill
-    await this.createTransaction({
-      userId: bill.userId,
-      type: "bill",
-      amount: bill.amount,
-      description: bill.name,
-      date: bill.dueDate,
-      category: bill.category,
-      sourceId: bill.id,
-      destinationId: null
+    return db.transaction(async (tx) => {
+      const [bill] = await tx
+        .insert(bills)
+        .values(insertBill)
+        .returning();
+  
+      // Create a transaction only if the bill is paid
+      if (bill.isPaid === true) {
+        await tx.insert(transactions).values({
+          userId: bill.userId,
+          type: "bill",
+          amount: bill.amount,
+          description: bill.name,
+          date: new Date(),
+          category: bill.category,
+          sourceId: bill.id,
+          destinationId: null
+        });
+      }
+  
+      return bill;
     });
-    
-    return bill;
   }
 
   async updateBill(id: number, billUpdate: Partial<InsertBill>): Promise<Bill | undefined> {
     return db.transaction(async (tx) => {
+      const [existingBill] = await tx
+        .select()
+        .from(bills)
+        .where(eq(bills.id, id))
+        .for("update");
+  
+      if (!existingBill) return undefined;
+  
       const [updatedBill] = await tx
         .update(bills)
         .set(billUpdate)
@@ -1444,22 +1459,47 @@ export class DatabaseStorage implements IStorage {
   
       if (!updatedBill) return undefined;
   
-      // Synchronize the related transaction
-      await tx
-        .update(transactions)
-        .set({
-          amount: updatedBill.amount,
-          description: updatedBill.name,
-          date: updatedBill.dueDate,
-          category: updatedBill.category
-        })
-        .where(
-          and(
-            eq(transactions.userId, updatedBill.userId),
-            eq(transactions.type, "bill"),
-            eq(transactions.sourceId, id)
-          )
-        );
+      const transactionFilter = and(
+        eq(transactions.userId, updatedBill.userId),
+        eq(transactions.type, "bill"),
+        eq(transactions.sourceId, id)
+      );
+  
+      if (updatedBill.isPaid === true) {
+        const [existingTransaction] = await tx
+          .select()
+          .from(transactions)
+          .where(transactionFilter);
+  
+        if (existingTransaction) {
+          await tx
+            .update(transactions)
+            .set({
+              amount: updatedBill.amount,
+              description: updatedBill.name,
+              category: updatedBill.category,
+              date: existingBill.isPaid
+                ? existingTransaction.date
+                : new Date()
+            })
+            .where(transactionFilter);
+        } else {
+          await tx.insert(transactions).values({
+            userId: updatedBill.userId,
+            type: "bill",
+            amount: updatedBill.amount,
+            description: updatedBill.name,
+            date: new Date(),
+            category: updatedBill.category,
+            sourceId: id,
+            destinationId: null
+          });
+        }
+      } else {
+        await tx
+          .delete(transactions)
+          .where(transactionFilter);
+      }
   
       return updatedBill;
     });
