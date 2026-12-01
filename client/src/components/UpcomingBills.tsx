@@ -92,9 +92,10 @@ const UpcomingBills = ({ userId, limit = 4, month, year }: UpcomingBillsProps) =
       queryClient.invalidateQueries({ queryKey: ['/api/expenses'] });
       queryClient.invalidateQueries({ queryKey: ['/api/savings'] });
       queryClient.invalidateQueries({ queryKey: ['/api/transactions/monthly'] });
-    
+  
       notifyFinancialDataChanged();
-    });
+    }
+  });
 
   // Get category icon based on category
   const getCategoryIcon = (category: string) => {
