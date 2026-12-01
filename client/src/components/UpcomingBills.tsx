@@ -87,13 +87,14 @@ const UpcomingBills = ({ userId, limit = 4, month, year }: UpcomingBillsProps) =
       });
     },
     onSuccess: () => {
-      // Invalidate both the bills query and the dashboard summary
-      refreshBills();
+      queryClient.invalidateQueries({ queryKey: ['/api/bills'] });
       queryClient.invalidateQueries({ queryKey: ['/api/dashboard/summary'] });
-      // Notify other components of the data change
+      queryClient.invalidateQueries({ queryKey: ['/api/expenses'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/savings'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/transactions/monthly'] });
+    
       notifyFinancialDataChanged();
-    }
-  });
+    });
 
   // Get category icon based on category
   const getCategoryIcon = (category: string) => {
