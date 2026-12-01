@@ -1167,8 +1167,40 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createSaving(insertSaving: InsertSaving): Promise<Saving> {
-    const [saving] = await db.insert(savings).values(insertSaving).returning();
-    return saving;
+    return await db.transaction(async (tx) => {
+      const [existingSaving] = await tx
+        .select()
+        .from(savings)
+        .where(
+          and(
+            eq(savings.userId, insertSaving.userId),
+            eq(savings.month, insertSaving.month),
+            eq(savings.year, insertSaving.year)
+          )
+        )
+        .orderBy(desc(savings.id))
+        .limit(1);
+  
+      if (existingSaving) {
+        const [updatedSaving] = await tx
+          .update(savings)
+          .set({
+            amount: insertSaving.amount,
+            goal: insertSaving.goal ?? existingSaving.goal
+          })
+          .where(eq(savings.id, existingSaving.id))
+          .returning();
+  
+        return updatedSaving;
+      }
+  
+      const [saving] = await tx
+        .insert(savings)
+        .values(insertSaving)
+        .returning();
+  
+      return saving;
+    });
   }
 
   async updateSaving(id: number, savingUpdate: Partial<InsertSaving>): Promise<Saving | undefined> {
