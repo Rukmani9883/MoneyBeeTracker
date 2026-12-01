@@ -1502,9 +1502,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (existingSavings) {
         // Update existing record with calculated amount
         const updatedSaving = await storage.updateSaving(existingSavings.id, {
-          amount: calculatedAmount,
-          // Keep existing goal if present
-          goal: existingSavings.goal
+          amount: calculatedAmount
         });
         console.log(`Updated savings for ${monthName} ${year} to ${calculatedAmount}`);
         return updatedSaving;
