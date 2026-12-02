@@ -21,11 +21,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Target, TrendingUp, ChevronRight, TrendingDown, AlertTriangle, BadgeCheck } from "lucide-react";
 import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
+  PieChart,
+  Pie,
+  Cell,
   Tooltip,
   ResponsiveContainer,
   Legend,
@@ -180,14 +178,27 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
       )))
     : 0;
   
-  // Chart data for selected month
-  const chartData = summary || currentSaving
-    ? [{
-        name: `${monthNames[selectedMonth].slice(0, 3)} ${selectedYear}`,
-        savings: actualSavings,
-        goal: monthlyTarget
-      }]
-    : [];
+  // Donut chart data for selected month
+  const chartData = monthlyTarget > 0
+    ? [
+        {
+          name: "Saved",
+          value: Math.min(actualSavings, monthlyTarget),
+          color: "#4CAF50"
+        },
+        {
+          name: "Remaining",
+          value: remainingAmount,
+          color: "#FFD700"
+        }
+      ].filter(item => item.value > 0)
+    : [
+        {
+          name: "No goal set",
+          value: 1,
+          color: "#444444"
+        }
+      ];
 
   // Get saving status
   const getSavingStatus = () => {
@@ -260,62 +271,80 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="h-80">
+              <div className="h-80 relative">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={chartData}
-                    margin={{
-                      top: 20,
-                      right: 30,
-                      left: 20,
-                      bottom: 10,
-                    }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#2D2D2D" />
-                    <XAxis 
-                      dataKey="name" 
-                      tick={{ fill: '#CCCCCC' }} 
-                      tickLine={{ stroke: '#2D2D2D' }}
-                      axisLine={{ stroke: '#2D2D2D' }}
+                  <PieChart>
+                    <Pie
+                      data={chartData}
+                      cx="50%"
+                      cy="45%"
+                      innerRadius="58%"
+                      outerRadius="82%"
+                      dataKey="value"
+                      nameKey="name"
+                      startAngle={90}
+                      endAngle={-270}
+                      paddingAngle={chartData.length > 1 ? 3 : 0}
+                      stroke="none"
+                      cornerRadius={5}
+                    >
+                      {chartData.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={entry.color}
+                        />
+                      ))}
+                    </Pie>
+              
+                    {monthlyTarget > 0 && (
+                      <Tooltip
+                        formatter={(value) =>
+                          formatCurrency(Number(value))
+                        }
+                        contentStyle={{
+                          backgroundColor: "#2D2D2D",
+                          border: "1px solid #444",
+                          borderRadius: "8px",
+                          color: "#F5F5F5"
+                        }}
+                        itemStyle={{ color: "#FFFFFF" }}
+                      />
+                    )}
+              
+                    <Legend
+                      verticalAlign="bottom"
+                      formatter={(value) => (
+                        <span style={{ color: "#CCCCCC" }}>
+                          {value}
+                        </span>
+                      )}
                     />
-                    <YAxis 
-                      tick={{ fill: '#CCCCCC' }} 
-                      tickLine={{ stroke: '#2D2D2D' }}
-                      axisLine={{ stroke: '#2D2D2D' }}
-                      tickFormatter={(value) => `₹${value}`}
-                    />
-                    <Tooltip 
-                      formatter={(value) => formatCurrency(value as number)}
-                      contentStyle={{ 
-                        backgroundColor: '#2D2D2D', 
-                        border: '1px solid #444', 
-                        borderRadius: '4px',
-                        color: '#F5F5F5'
-                      }}
-                      labelStyle={{ color: '#FFFFFF' }}
-                    />
-                    <Legend 
-                      wrapperStyle={{ color: '#CCCCCC' }}
-                      formatter={(value) => <span style={{ color: '#CCCCCC' }}>{value}</span>}
-                    />
-                    <Line 
-                      type="monotone" 
-                      dataKey="savings" 
-                      name="Savings" 
-                      stroke="#4CAF50" 
-                      activeDot={{ r: 8 }} 
-                      strokeWidth={2}
-                    />
-                    <Line 
-                      type="monotone" 
-                      dataKey="goal" 
-                      name="Goal" 
-                      stroke="#FFD700" 
-                      strokeDasharray="5 5" 
-                      strokeWidth={2}
-                    />
-                  </LineChart>
+                  </PieChart>
                 </ResponsiveContainer>
+              
+                <div
+                  className="absolute left-1/2 flex flex-col items-center pointer-events-none"
+                  style={{
+                    top: "calc((100% - 30px) * 0.45)",
+                    transform: "translate(-50%, -50%)"
+                  }}
+                >
+                  <span className="text-[#CCCCCC] text-sm">
+                    {monthlyTarget > 0
+                      ? "Goal Completed"
+                      : "No Goal Set"}
+                  </span>
+              
+                  <span className="text-white text-3xl font-bold">
+                    {savingsProgress}%
+                  </span>
+              
+                  <span className="text-[#999999] text-xs mt-1">
+                    {monthlyTarget > 0
+                      ? `of ${formatCurrency(monthlyTarget)}`
+                      : "Set a monthly target"}
+                  </span>
+                </div>
               </div>
 
               <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
