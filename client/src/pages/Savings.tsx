@@ -84,19 +84,48 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
   // Set savings goal mutation
   const setSavingsGoalMutation = useMutation({
     mutationFn: async (data: { userId: number, month: string, year: number, amount: number, goal: number }) => {
-      return apiRequest('POST', '/api/savings', data);
+      const response = await apiRequest('POST', '/api/savings', data);
+      return await response.json() as Saving;
     },
-    onSuccess: () => {
+    onSuccess: async (savedGoal) => {
+      const monthNames = [
+        "January", "February", "March", "April",
+        "May", "June", "July", "August",
+        "September", "October", "November", "December"
+      ];
+    
+      const savingsQueryKey = [
+        '/api/savings',
+        userId,
+        monthNames.indexOf(savedGoal.month),
+        savedGoal.year
+      ];
+    
+      await queryClient.cancelQueries({
+        queryKey: savingsQueryKey
+      });
+    
+      queryClient.setQueryData<Saving[]>(
+        savingsQueryKey,
+        [savedGoal]
+      );
+    
+      setIsSettingGoal(false);
+      setGoalAmount("");
+    
       toast({
         title: "Savings goal set",
         description: "Your monthly savings goal has been updated.",
         variant: "default",
       });
-      // Invalidate relevant queries to refresh data
-      queryClient.invalidateQueries({ queryKey: ['/api/savings'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/summary'] });
-      setIsSettingGoal(false);
-      setGoalAmount("");
+    
+      await queryClient.invalidateQueries({
+        queryKey: ['/api/dashboard/summary']
+      });
+    
+      await queryClient.invalidateQueries({
+        queryKey: ['/api/savings']
+      });
     },
     onError: (error) => {
       toast({
@@ -117,36 +146,48 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
       return;
     }
 
-    const now = new Date();
     const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     
     setSavingsGoalMutation.mutate({
       userId,
-      month: monthNames[now.getMonth()],
-      year: now.getFullYear(),
+      month: monthNames[selectedMonth],
+      year: selectedYear,
       amount: summary?.savings || 0,
       goal: parseFloat(goalAmount)
     });
   };
 
-  // Get current month's savings
-  const currentSaving = savings?.find(s => {
-    const now = new Date();
-    const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    return s.month === monthNames[now.getMonth()] && s.year === now.getFullYear();
-  });
-
+  // Get selected month's savings
+  const monthNames = [
+    "January", "February", "March", "April",
+    "May", "June", "July", "August",
+    "September", "October", "November", "December"
+  ];
+  
+  const currentSaving = savings?.find(
+    s => s.month === monthNames[selectedMonth] &&
+         s.year === selectedYear
+  );
+  
+  const monthlyTarget = currentSaving?.goal ?? 0;
+  const actualSavings = summary?.savings ?? currentSaving?.amount ?? 0;
+  const remainingAmount = Math.max(0, monthlyTarget - actualSavings);
+  
   // Calculate savings goal progress
-  const savingsProgress = currentSaving 
-    ? Math.min(100, Math.round((currentSaving.amount / (currentSaving.goal || 1)) * 100)) 
+  const savingsProgress = monthlyTarget > 0
+    ? Math.min(100, Math.max(0, Math.round(
+        (actualSavings / monthlyTarget) * 100
+      )))
     : 0;
-
-  // Chart data for savings history
-  const chartData = savings?.map(saving => ({
-    name: `${saving.month.substr(0, 3)} ${saving.year}`,
-    savings: saving.amount,
-    goal: saving.goal || 0
-  })) || [];
+  
+  // Chart data for selected month
+  const chartData = summary || currentSaving
+    ? [{
+        name: `${monthNames[selectedMonth].slice(0, 3)} ${selectedYear}`,
+        savings: actualSavings,
+        goal: monthlyTarget
+      }]
+    : [];
 
   // Get saving status
   const getSavingStatus = () => {
@@ -313,19 +354,19 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
                   <div className="flex justify-between items-center mb-2">
                     <div className="text-white font-medium">Monthly Target</div>
                     <div className="text-[#FFD700] font-mono">
-                      {formatCurrency(currentSaving?.goal || 0)}
+                      {formatCurrency(monthlyTarget)}
                     </div>
                   </div>
                   <div className="flex justify-between items-center mb-2">
                     <div className="text-white font-medium">Current Savings</div>
                     <div className="text-[#4CAF50] font-mono">
-                      {formatCurrency(currentSaving?.amount || summary?.savings || 0)}
+                      {formatCurrency(actualSavings)}
                     </div>
                   </div>
                   <div className="flex justify-between items-center mb-2">
                     <div className="text-white font-medium">Remaining</div>
                     <div className="text-[#CCCCCC] font-mono">
-                      {formatCurrency(Math.max(0, (currentSaving?.goal || 0) - (currentSaving?.amount || summary?.savings || 0)))}
+                      {formatCurrency(remainingAmount)}
                     </div>
                   </div>
                 </div>
