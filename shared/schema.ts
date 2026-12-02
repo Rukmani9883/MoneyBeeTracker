@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, doublePrecision, timestamp, varchar, jsonb, index } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, doublePrecision, timestamp, varchar, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -97,7 +97,10 @@ export const savings = pgTable("savings", {
   year: integer("year").notNull(),
   amount: doublePrecision("amount").notNull(),
   goal: doublePrecision("goal"),
-});
+}, (table) => ({
+  userMonthYearUnique: uniqueIndex("savings_user_month_year_unique")
+    .on(table.userId, table.month, table.year),
+}));
 
 export const insertSavingsSchema = createInsertSchema(savings).pick({
   userId: true,
