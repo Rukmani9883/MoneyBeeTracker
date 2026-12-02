@@ -84,8 +84,8 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
   // Set savings goal mutation
   const setSavingsGoalMutation = useMutation({
     mutationFn: async (data: { userId: number, month: string, year: number, amount: number, goal: number }) => {
-      const response = await apiRequest('POST', '/api/savings', data);
-      return await response.json() as Saving;
+    const response = await apiRequest('POST', '/api/savings', data);
+    return response as Saving;
     },
     onSuccess: async (savedGoal) => {
       const monthNames = [
