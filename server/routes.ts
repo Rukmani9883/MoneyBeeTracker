@@ -16,7 +16,8 @@ import { formatISO } from "date-fns";
 import session from 'express-session';
 import connectPgSimple from 'connect-pg-simple';
 import { pool, db } from './db';
-import { sql } from 'drizzle-orm';
+import { sql, and, eq, gt } from 'drizzle-orm';
+import { users } from "@shared/schema";
 
 // Extend Express Request type to include our session data
 declare module 'express-session' {
@@ -307,30 +308,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-    // Record actual Demo visitor activity.
+  // Record actual Demo visitor activity.
   app.post(`${api}/auth/demo-activity`, isAuthenticated,
     async (req: Request, res: Response) => {
-      if (req.session.isDemoVisitor !== true) {
-        return res.status(403).json({
-          message: "Not a Demo visitor"
-        });
-      }
+      try {
+        if (req.session.isDemoVisitor !== true) {
+          return res.status(403).json({
+            message: "Not a Demo visitor"
+          });
+        }
   
-      req.session.lastDemoActivity = Date.now();
+        const userId = req.session.userId!;
+        const now = new Date();
+        const cutoff = new Date(
+          now.getTime() - 30 * 60 * 1000
+        );
   
-      req.session.save((err) => {
-        if (err) {
-          console.error("Demo activity save failed:", err);
+        const [updatedUser] = await db
+          .update(users)
+          .set({
+            lastActiveAt: now
+          })
+          .where(
+            and(
+              eq(users.id, userId),
+              eq(users.isDemoVisitor, true),
+              eq(users.isPermanent, false),
+              gt(users.lastActiveAt, cutoff)
+            )
+          )
+          .returning({ id: users.id });
   
-          return res.status(500).json({
-            message: "Unable to record activity"
+        if (!updatedUser) {
+          return res.status(401).json({
+            message: "Demo session expired or unavailable"
           });
         }
   
         return res.status(200).json({
           success: true
         });
-      });
+  
+      } catch (error) {
+        console.error("Demo activity update failed:", error);
+  
+        return res.status(500).json({
+          message: "Unable to record activity"
+        });
+      }
     }
   );
   
