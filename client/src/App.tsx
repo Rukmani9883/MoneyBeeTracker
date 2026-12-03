@@ -44,6 +44,80 @@ function App() {
     location === "/login" || location === "/register";
   const showSidebar =
     !isLoading && isAuthenticated && !!user && !isAuthPage;
+  // Track actual activity for temporary Demo visitors.
+    const isDemoVisitor =
+      !!user?.username &&
+      /^demo_[a-f0-9]{32}$/.test(user.username);
+    
+    useEffect(() => {
+      if (
+        isLoading ||
+        !isAuthenticated ||
+        !isDemoVisitor ||
+        isAuthPage
+      ) {
+        return;
+      }
+    
+      let lastReportedActivity = 0;
+      let requestInProgress = false;
+    
+      const reportActivity = async (event: Event) => {
+        if (!event.isTrusted || document.hidden) return;
+    
+        const now = Date.now();
+    
+        // Limit activity requests to once per minute.
+        if (
+          requestInProgress ||
+          now - lastReportedActivity < 60 * 1000
+        ) {
+          return;
+        }
+    
+        requestInProgress = true;
+    
+        try {
+          const response = await fetch("/api/auth/demo-activity", {
+            method: "POST",
+            credentials: "include",
+          });
+    
+          if (response.ok) {
+            lastReportedActivity = now;
+          }
+        } catch (error) {
+          console.error("Demo activity tracking failed:", error);
+        } finally {
+          requestInProgress = false;
+        }
+      };
+    
+      const events = [
+        "pointerdown",
+        "keydown",
+        "scroll",
+      ];
+    
+      events.forEach((event) => {
+        window.addEventListener(event, reportActivity, {
+          passive: true,
+          capture: true,
+        });
+      });
+    
+      return () => {
+        events.forEach((event) => {
+          window.removeEventListener(event, reportActivity, true);
+        });
+      };
+    }, [
+      userId,
+      isAuthenticated,
+      isLoading,
+      isDemoVisitor,
+      isAuthPage,
+    ]);
   return (
     <TooltipProvider>
       <AnimationProvider>
