@@ -9,8 +9,9 @@ import {
   debts,
   bills,
   transactions,
+  sessions,
 } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 
@@ -218,5 +219,67 @@ export async function createTemporaryDemoUser(masterUserId: number) {
     }
 
     return temporaryUser;
+  });
+}
+
+// Delete a temporary Demo account and all its associated data.
+export async function deleteTemporaryDemoUser(userId: number) {
+  return db.transaction(async (tx) => {
+    // Coordinate with the existing automatic cleanup job.
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(721009)`
+    );
+
+    const [user] = await tx
+      .select()
+      .from(users)
+      .where(eq(users.id, userId))
+      .for("update");
+
+    // Account may already have been deleted.
+    if (!user) return;
+
+    // Protect permanent and normal accounts.
+    if (
+      user.isPermanent ||
+      !/^demo_[a-f0-9]{32}$/.test(user.username)
+    ) {
+      throw new Error("Account is not a temporary Demo user");
+    }
+
+    // Delete associated sessions.
+    await tx.delete(sessions).where(
+      sql`(${sessions.sess}->>'userId') = ${String(userId)}`
+    );
+
+    // Delete all temporary financial records.
+    await tx.delete(transactions)
+      .where(eq(transactions.userId, userId));
+
+    await tx.delete(incomes)
+      .where(eq(incomes.userId, userId));
+
+    await tx.delete(expenses)
+      .where(eq(expenses.userId, userId));
+
+    await tx.delete(savings)
+      .where(eq(savings.userId, userId));
+
+    await tx.delete(vaultGoals)
+      .where(eq(vaultGoals.userId, userId));
+
+    await tx.delete(debts)
+      .where(eq(debts.userId, userId));
+
+    await tx.delete(bills)
+      .where(eq(bills.userId, userId));
+
+    // Delete the temporary account.
+    await tx.delete(users).where(
+      and(
+        eq(users.id, userId),
+        eq(users.isPermanent, false)
+      )
+    );
   });
 }
