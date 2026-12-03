@@ -23,6 +23,7 @@ declare module 'express-session' {
   interface SessionData {
     userId?: number;
     isDemoVisitor?: boolean;
+    lastDemoActivity?: number;
   }
 }
 
@@ -244,6 +245,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Set the authenticated account in the session.
       req.session.userId = loginUser.id;
       req.session.isDemoVisitor = isDemoVisitor;
+      
+      if (isDemoVisitor) {
+        req.session.lastDemoActivity = Date.now();
+      } else {
+        delete req.session.lastDemoActivity;
+      }
 
       console.log("Setting session user ID:", user.id);
       
@@ -299,6 +306,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(400).json({ message: error.message || "Error retrieving user" });
     }
   });
+
+    // Record actual Demo visitor activity.
+  app.post(`${api}/auth/demo-activity`, isAuthenticated,
+    async (req: Request, res: Response) => {
+      if (req.session.isDemoVisitor !== true) {
+        return res.status(403).json({
+          message: "Not a Demo visitor"
+        });
+      }
+  
+      req.session.lastDemoActivity = Date.now();
+  
+      req.session.save((err) => {
+        if (err) {
+          console.error("Demo activity save failed:", err);
+  
+          return res.status(500).json({
+            message: "Unable to record activity"
+          });
+        }
+  
+        return res.status(200).json({
+          success: true
+        });
+      });
+    }
+  );
   
   app.post(`${api}/auth/logout`, async (req: Request, res: Response) => {
     console.log("Logout request");
