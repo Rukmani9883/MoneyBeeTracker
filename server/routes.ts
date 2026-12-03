@@ -22,6 +22,7 @@ import { sql } from 'drizzle-orm';
 declare module 'express-session' {
   interface SessionData {
     userId?: number;
+    isDemoVisitor?: boolean;
   }
 }
 
@@ -229,17 +230,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Invalid credentials" });
       }
       
-
       // Give Demo visitors their own temporary copy of the data.
       // Normal users continue using their existing accounts.
       let loginUser = user;
-
-      if (user.username === "Demo" && user.isPermanent) {
+      
+      const isDemoVisitor =
+        user.username === "Demo" && user.isPermanent === true;
+      
+      if (isDemoVisitor) {
         loginUser = await createTemporaryDemoUser(user.id);
       }
-
+      
       // Set the authenticated account in the session.
       req.session.userId = loginUser.id;
+      req.session.isDemoVisitor = isDemoVisitor;
 
       console.log("Setting session user ID:", user.id);
       
