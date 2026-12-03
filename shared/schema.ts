@@ -23,6 +23,8 @@ export const users = pgTable("users", {
   profileImage: text("profile_image"),
   createdAt: timestamp("created_at").defaultNow(),
   isPermanent: boolean("is_permanent").notNull().default(false),
+  isDemoVisitor: boolean("is_demo_visitor").notNull().default(false),
+  lastActiveAt: timestamp("last_active_at"),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
