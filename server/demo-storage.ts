@@ -77,6 +77,8 @@ export async function createTemporaryDemoUser(masterUserId: number) {
         name: "Demo Visitor",
         email: null,
         isPermanent: false,
+        isDemoVisitor: true,
+        lastActiveAt: new Date(),
       })
       .returning();
 
