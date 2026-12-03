@@ -1,5 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
-import { createTemporaryDemoUser } from "./demo-storage";
+import {createTemporaryDemoUser, deleteTemporaryDemoUser,} from "./demo-storage";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { 
@@ -300,25 +300,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.post(`${api}/auth/logout`, (req: Request, res: Response) => {
+  app.post(`${api}/auth/logout`, async (req: Request, res: Response) => {
     console.log("Logout request");
-    if (req.session) {
-
-      
-      req.session.destroy((err) => {
-        if (err) {
-          console.error("Session destroy error:", err);
-          return res.status(500).json({ message: "Failed to logout" });
-        }
-        
-        // Clear the cookie using the same name set in the session config
-        res.clearCookie('connect.sid');
-        console.log("Logout successful, cookie cleared");
-        res.status(200).json({ message: "Logged out successfully" });
+  
+    try {
+      const userId = req.session?.userId;
+      const isDemoVisitor = req.session?.isDemoVisitor === true;
+  
+      // Delete only authenticated temporary Demo accounts.
+      if (userId && isDemoVisitor) {
+        await deleteTemporaryDemoUser(userId);
+        console.log("Temporary Demo account deleted:", userId);
+      }
+  
+      // Destroy the session for both account types.
+      if (req.session) {
+        return req.session.destroy((err) => {
+          if (err) {
+            console.error("Session destroy error:", err);
+  
+            return res.status(500).json({
+              message: "Failed to logout"
+            });
+          }
+  
+          res.clearCookie("connect.sid", { path: "/" });
+  
+          return res.status(200).json({
+            message: "Logged out successfully"
+          });
+        });
+      }
+  
+      res.clearCookie("connect.sid", { path: "/" });
+  
+      return res.status(200).json({
+        message: "Already logged out"
       });
-    } else {
-      console.log("No session to destroy");
-      res.status(200).json({ message: "Already logged out" });
+  
+    } catch (error) {
+      console.error("Logout error:", error);
+  
+      return res.status(500).json({
+        message: "Unable to complete logout"
+      });
     }
   });
   
