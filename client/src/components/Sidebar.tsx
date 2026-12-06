@@ -89,16 +89,9 @@ const Sidebar = ({ activePath }: SidebarProps) => {
           <Menu className="h-6 w-6" />
         </button>
   
-        <div className="flex items-center justify-center">
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-[#FFD700] mr-2" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M13 7.337C13.8037 6.4954 15.1161 6.4431 16.5 7.5596V3C16.5 2.44772 16.9477 2 17.5 2H18.5C19.0523 2 19.5 2.44772 19.5 3V7.5596C20.8839 6.4431 22.1963 6.4954 23 7.337C23.8037 8.17861 23.8037 9.52139 23 10.363L15.5 18.2525V22H13.5V18.2525L6 10.363C5.19626 9.52139 5.19626 8.17861 6 7.337C6.80374 6.4954 8.11611 6.4431 9.5 7.5596V3C9.5 2.44772 9.94772 2 10.5 2H11.5C12.0523 2 12.5 2.44772 12.5 3V7.5596C13.8839 6.4431 15.1963 6.4954 16 7.337L13 10.5L11.5 9.05025L4 17V22H2V16.5C2 16.2239 2.22386 16 2.5 16H3.5C3.77614 16 4 16.2239 4 16.5V18.5858L6 16.5858V14.5C6 14.2239 6.22386 14 6.5 14H7.5C7.77614 14 8 14.2239 8 14.5V14.5858L10 12.5858V10.5C10 10.2239 10.2239 10 10.5 10H11.5C11.7761 10 12 10.2239 12 10.5V10.5858L13 9.55025L14 8.5L13 7.337Z"></path>
-          </svg>
-          <div className="flex items-center justify-center gap-2">
-            <GiHoneycomb size={28} className="text-amber-400" />
-            <h1 className="text-xl font-bold text-white">
-              MoneyBee
-            </h1>
-          </div>
+        <div className="flex items-center justify-center gap-2">
+          <GiHoneycomb size={28} className="text-amber-400" />
+          <h1 className="text-xl font-bold text-white">
             MoneyBee
           </h1>
         </div>
