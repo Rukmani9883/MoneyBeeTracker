@@ -36,7 +36,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Pencil, Trash2, Plus } from "lucide-react";
+import { Pencil, Trash2, Plus, Filter } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface IncomePageProps {
@@ -155,8 +155,13 @@ const IncomePage = ({ userId }: IncomePageProps) => {
       <Header title="Income" userId={userId} />
       
       <div className="p-4 md:p-6 fade-in">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-lg font-medium text-white">Filter by Period</h2>
+        <div className="flex flex-col gap-3 mb-4 p-3 rounded-lg border border-[#333333] bg-[#1E1E1E] md:flex-row md:items-center md:gap-4 md:p-0 md:border-0 md:bg-transparent md:rounded-none">
+          <div className="flex items-center gap-2">
+            <Filter className="h-4 w-4 md:h-5 md:w-5 text-[#FFD700] shrink-0" />
+            <h2 className="text-sm md:text-lg font-medium text-white whitespace-nowrap">
+              Filter by Period
+            </h2>
+          </div>
           <DateSelector onDateChange={handleDateChange} />
         </div>
         
