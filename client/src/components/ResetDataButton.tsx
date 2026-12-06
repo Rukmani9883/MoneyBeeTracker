@@ -72,14 +72,14 @@ export const ResetDataButton = () => {
   return (
     <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
       <AlertDialogTrigger asChild>
-        <Button 
-          variant="destructive" 
-          size="sm"
-          className="flex items-center gap-2"
-        >
-          <Trash2Icon size={16} />
-          Reset All Data
-        </Button>
+      <Button
+        variant="destructive"
+        size="sm"
+        className="flex items-center gap-1.5 px-2.5 md:px-3 bg-[#EF4444] hover:bg-red-600 text-white whitespace-nowrap text-xs md:text-sm"
+      >
+        <Trash2Icon size={14} />
+        Reset All
+      </Button>
       </AlertDialogTrigger>
       <AlertDialogContent className="bg-gray-800 border-gray-700">
         <AlertDialogHeader>
