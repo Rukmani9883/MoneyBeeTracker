@@ -92,7 +92,25 @@ const Sidebar = ({ activePath }: SidebarProps) => {
           MoneyBee
         </h1>
   
-        <div className="w-10" aria-hidden="true" />
+      <button
+        type="button"
+        aria-label="Notifications"
+        className="w-10 h-10 flex items-center justify-center text-[#CCCCCC] rounded-lg hover:bg-[#2D2D2D] transition-colors"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          className="h-5 w-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+          <path d="M13.73 21a2 2 0 01-3.46 0"></path>
+        </svg>
+      </button>
       </div>
   
       {/* Mobile sidebar backdrop */}
