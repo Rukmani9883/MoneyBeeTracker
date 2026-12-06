@@ -1,3 +1,4 @@
+import { Filter } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Header from "@/components/Header";
@@ -109,12 +110,24 @@ const Dashboard = ({ userId }: DashboardProps) => {
       <Header title="Dashboard" userId={userId} />
       
       <div className="p-4 md:p-6 fade-in">
-        <div className="flex flex-col md:flex-row justify-between gap-4 mb-6">
-          <div className="flex flex-col md:flex-row md:items-center gap-4">
-            <h2 className="text-lg font-medium text-white">Filter by Period</h2>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 mb-6 p-3 rounded-lg border border-[#333333] bg-[#1E1E1E] md:flex md:gap-4 md:p-0 md:border-0 md:bg-transparent md:rounded-none">
+        
+          {/* Filter heading */}
+          <div className="flex items-center gap-2">
+            <Filter className="h-4 w-4 md:h-5 md:w-5 text-[#FFD700] shrink-0" />
+        
+            <h2 className="text-sm md:text-lg font-medium text-white whitespace-nowrap">
+              Filter by Period
+            </h2>
+          </div>
+        
+          {/* Month and year dropdowns */}
+          <div className="col-span-2 row-start-2 md:order-2">
             <DateSelector onDateChange={handleDateChange} />
           </div>
-          <div className="flex justify-end">
+        
+          {/* Reset button */}
+          <div className="col-start-2 row-start-1 justify-self-end md:order-3 md:ml-auto">
             <ResetDataButton />
           </div>
         </div>
