@@ -1,3 +1,5 @@
+import { useState, useEffect } from "react";
+import { Menu, X } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,6 +12,27 @@ interface SidebarProps {
 const Sidebar = ({ activePath }: SidebarProps) => {
   const { toast } = useToast();
   const { user } = useAuth();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [activePath]);
+  
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+  
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsMobileMenuOpen(false);
+      }
+    };
+  
+    window.addEventListener("keydown", handleEscape);
+  
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [isMobileMenuOpen]);
   
   const handleLogout = async () => {
     try {
@@ -51,16 +74,62 @@ const Sidebar = ({ activePath }: SidebarProps) => {
   };
 
   return (
-    <aside className="bg-[#1E1E1E] w-full md:w-64 md:fixed md:h-screen flex flex-col z-10 border-r border-[#2D2D2D]">
-      <div className="p-4 border-b border-[#2D2D2D] flex items-center justify-center md:justify-start">
+    <>
+      {/* Mobile navigation header */}
+      <div className="md:hidden flex items-center justify-between bg-[#1E1E1E] px-4 py-3 border-b border-[#2D2D2D]">
+        <button
+          type="button"
+          onClick={() => setIsMobileMenuOpen(true)}
+          className="p-2 text-[#FFD700] rounded-lg hover:bg-[#2D2D2D]"
+          aria-label="Open navigation menu"
+          aria-expanded={isMobileMenuOpen}
+          aria-controls="moneybee-sidebar"
+        >
+          <Menu className="h-6 w-6" />
+        </button>
+  
+        <h1 className="text-xl font-bold text-white">
+          MoneyBee
+        </h1>
+  
+        <div className="w-10" aria-hidden="true" />
+      </div>
+  
+      {/* Mobile sidebar backdrop */}
+      {isMobileMenuOpen && (
+        <div
+          className="fixed inset-0 bg-black/60 z-40 md:hidden"
+          onClick={() => setIsMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+  
+      <aside
+        id="moneybee-sidebar"
+        className={`bg-[#1E1E1E] fixed inset-y-0 left-0 w-64 max-w-[85vw] flex flex-col border-r border-[#2D2D2D] z-50 transition-transform duration-300 ease-in-out md:visible md:translate-x-0 md:h-screen md:z-10 ${
+          isMobileMenuOpen
+            ? "visible translate-x-0"
+            : "invisible -translate-x-full"
+        }`}
+      >
+      <div className="p-4 border-b border-[#2D2D2D] flex items-center justify-start">
         <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-[#FFD700] mr-2" viewBox="0 0 24 24" fill="currentColor">
           <path d="M13 7.337C13.8037 6.4954 15.1161 6.4431 16.5 7.5596V3C16.5 2.44772 16.9477 2 17.5 2H18.5C19.0523 2 19.5 2.44772 19.5 3V7.5596C20.8839 6.4431 22.1963 6.4954 23 7.337C23.8037 8.17861 23.8037 9.52139 23 10.363L15.5 18.2525V22H13.5V18.2525L6 10.363C5.19626 9.52139 5.19626 8.17861 6 7.337C6.80374 6.4954 8.11611 6.4431 9.5 7.5596V3C9.5 2.44772 9.94772 2 10.5 2H11.5C12.0523 2 12.5 2.44772 12.5 3V7.5596C13.8839 6.4431 15.1963 6.4954 16 7.337L13 10.5L11.5 9.05025L4 17V22H2V16.5C2 16.2239 2.22386 16 2.5 16H3.5C3.77614 16 4 16.2239 4 16.5V18.5858L6 16.5858V14.5C6 14.2239 6.22386 14 6.5 14H7.5C7.77614 14 8 14.2239 8 14.5V14.5858L10 12.5858V10.5C10 10.2239 10.2239 10 10.5 10H11.5C11.7761 10 12 10.2239 12 10.5V10.5858L13 9.55025L14 8.5L13 7.337Z"></path>
         </svg>
         <h1 className="text-xl font-bold text-white">MoneyBee</h1>
+        <button
+          type="button"
+          onClick={() => setIsMobileMenuOpen(false)}
+          className="md:hidden ml-auto p-2 text-[#999999] hover:text-[#FFD700]"
+          aria-label="Close navigation menu"
+        >
+          <X className="h-5 w-5" />
+        </button>
       </div>
       
-      <nav className="py-4 flex flex-row md:flex-col overflow-x-auto md:overflow-y-auto gap-1 px-2">
+      <nav className="py-4 flex flex-col overflow-y-auto min-h-0 gap-1 px-2">
         <Link href="/dashboard" 
+          onClick={() => setIsMobileMenuOpen(false)}
           className={`flex items-center p-3 rounded-lg ${isActive("/dashboard") ? "bg-[#2D2D2D] text-[#FFD700]" : "hover:bg-[#2D2D2D] text-white hover:text-[#FFD700]"} mb-1 transition-colors`}>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <rect x="3" y="3" width="7" height="7"></rect>
@@ -72,6 +141,7 @@ const Sidebar = ({ activePath }: SidebarProps) => {
         </Link>
         
         <Link href="/income"
+          onClick={() => setIsMobileMenuOpen(false)}
           className={`flex items-center p-3 rounded-lg ${isActive("/income") ? "bg-[#2D2D2D] text-[#FFD700]" : "hover:bg-[#2D2D2D] text-white hover:text-[#FFD700]"} mb-1 transition-colors`}>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="10"></circle>
@@ -82,6 +152,7 @@ const Sidebar = ({ activePath }: SidebarProps) => {
         </Link>
         
         <Link href="/expenses"
+          onClick={() => setIsMobileMenuOpen(false)}
           className={`flex items-center p-3 rounded-lg ${isActive("/expenses") ? "bg-[#2D2D2D] text-[#FFD700]" : "hover:bg-[#2D2D2D] text-white hover:text-[#FFD700]"} mb-1 transition-colors`}>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 6h18"></path>
@@ -91,6 +162,7 @@ const Sidebar = ({ activePath }: SidebarProps) => {
         </Link>
         
         <Link href="/savings"
+          onClick={() => setIsMobileMenuOpen(false)}
           className={`flex items-center p-3 rounded-lg ${isActive("/savings") ? "bg-[#2D2D2D] text-[#FFD700]" : "hover:bg-[#2D2D2D] text-white hover:text-[#FFD700]"} mb-1 transition-colors`}>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m5 0h1M9 11h1m5 0h1M9 15h1m5 0h1"></path>
@@ -99,6 +171,7 @@ const Sidebar = ({ activePath }: SidebarProps) => {
         </Link>
         
         <Link href="/vault"
+          onClick={() => setIsMobileMenuOpen(false)}
           className={`flex items-center p-3 rounded-lg ${isActive("/vault") ? "bg-[#2D2D2D] text-[#FFD700]" : "hover:bg-[#2D2D2D] text-white hover:text-[#FFD700]"} mb-1 transition-colors`}>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
@@ -110,6 +183,7 @@ const Sidebar = ({ activePath }: SidebarProps) => {
         </Link>
         
         <Link href="/bills"
+          onClick={() => setIsMobileMenuOpen(false)}
           className={`flex items-center p-3 rounded-lg ${isActive("/bills") ? "bg-[#2D2D2D] text-[#FFD700]" : "hover:bg-[#2D2D2D] text-white hover:text-[#FFD700]"} mb-1 transition-colors`}>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
@@ -121,6 +195,7 @@ const Sidebar = ({ activePath }: SidebarProps) => {
         </Link>
         
         <Link href="/debt"
+          onClick={() => setIsMobileMenuOpen(false)}
           className={`flex items-center p-3 rounded-lg ${isActive("/debt") ? "bg-[#2D2D2D] text-[#FFD700]" : "hover:bg-[#2D2D2D] text-white hover:text-[#FFD700]"} transition-colors`}>
           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M18 6L6 18"></path>
@@ -174,7 +249,10 @@ const Sidebar = ({ activePath }: SidebarProps) => {
         </div>
       </div>
     </aside>
+  </>
   );
 };
+
+
 
 export default Sidebar;
