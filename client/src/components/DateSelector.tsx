@@ -44,12 +44,12 @@ const DateSelector = ({ onDateChange, className = '' }: DateSelectorProps) => {
   }, [selectedMonth, selectedYear, onDateChange]);
   
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
+    <div className={`flex items-center gap-2 w-full md:w-auto ${className}`}>
       <Select
         value={selectedMonth.toString()}
         onValueChange={(value) => setSelectedMonth(parseInt(value))}
       >
-        <SelectTrigger className="w-[140px] bg-[#1E1E1E]">
+        <SelectTrigger className="flex-[3] min-w-0 md:flex-none md:w-[140px] bg-[#292929] md:bg-[#1E1E1E]">
           <SelectValue placeholder="Month" />
         </SelectTrigger>
         <SelectContent>
@@ -65,7 +65,7 @@ const DateSelector = ({ onDateChange, className = '' }: DateSelectorProps) => {
         value={selectedYear.toString()}
         onValueChange={(value) => setSelectedYear(parseInt(value))}
       >
-        <SelectTrigger className="w-[100px] bg-[#1E1E1E]">
+        <SelectTrigger className="flex-[2] min-w-0 md:flex-none md:w-[100px] bg-[#292929] md:bg-[#1E1E1E]">
           <SelectValue placeholder="Year" />
         </SelectTrigger>
         <SelectContent>
