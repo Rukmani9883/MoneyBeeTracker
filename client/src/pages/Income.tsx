@@ -244,7 +244,7 @@ const IncomePage = ({ userId }: IncomePageProps) => {
               </CardTitle>
             
               <Button
-                className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200] shrink-0 px-3 md:px-4"
+                className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200] shrink-0 h-8 md:h-10 px-2.5 md:px-4 text-xs md:text-sm"
                 onClick={() => setShowAddForm(true)}
                 aria-label="Add Income"
               >
