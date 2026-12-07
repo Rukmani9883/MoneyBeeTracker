@@ -36,7 +36,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Pencil, Trash2, Plus, Filter } from "lucide-react";
+import { Pencil, Trash2, Plus, Filter, Calendar } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface IncomePageProps {
@@ -150,6 +150,77 @@ const IncomePage = ({ userId }: IncomePageProps) => {
     return incomes.reduce((sum, income) => sum + income.amount, 0);
   };
 
+  const renderMobileIncomeCards = (
+    records: Income[],
+    showFrequency = false,
+    showNotes = false
+  ) => (
+    <div className="space-y-3 md:hidden">
+      {records.map((income) => (
+        <div
+          key={income.id}
+          className="bg-[#252525] border border-[#353535] rounded-lg p-3"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h4 className="font-medium text-white break-words">
+                {income.name}
+              </h4>
+  
+              <p className="text-sm text-[#999999] mt-1 break-words">
+                {income.category}
+              </p>
+            </div>
+  
+            <div className="font-mono font-medium text-[#4CAF50] text-base text-right max-w-[50%] break-all">
+              {formatCurrency(income.amount)}
+            </div>
+          </div>
+  
+          {showNotes && income.notes && (
+            <p className="text-sm text-[#CCCCCC] mt-3 break-words">
+              {income.notes}
+            </p>
+          )}
+  
+          <div className="flex items-center justify-between gap-2 mt-3 pt-2 border-t border-[#383838]">
+            <div className="flex items-center gap-2 text-xs text-[#999999] min-w-0">
+              <Calendar className="h-4 w-4 shrink-0" />
+  
+              <span className="capitalize break-words">
+                {showFrequency
+                  ? income.frequency || "Recurring"
+                  : formatDateRelative(income.date)}
+              </span>
+            </div>
+  
+            <div className="flex items-center gap-1 shrink-0">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10 text-[#CCCCCC] hover:text-white hover:bg-[#2D2D2D]"
+                onClick={() => setEditingIncome(income)}
+                aria-label="Edit income"
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+  
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-10 w-10 text-[#F44336] hover:bg-[#2D2D2D]"
+                onClick={() => setDeletingIncomeId(income.id)}
+                aria-label="Delete income"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <>
       <Header title="Income" userId={userId} />
@@ -167,24 +238,29 @@ const IncomePage = ({ userId }: IncomePageProps) => {
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           <Card className="bg-[#1E1E1E] border-[#2D2D2D] col-span-1 lg:col-span-2">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-white text-xl font-semibold">Income Overview</CardTitle>
-              <Button 
-                className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200]"
+            <CardHeader className="flex flex-row items-center justify-between gap-2 p-3 md:p-6 pb-2 md:pb-2">
+              <CardTitle className="text-white text-lg md:text-xl font-semibold">
+                Income Overview
+              </CardTitle>
+            
+              <Button
+                className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200] shrink-0 px-3 md:px-4"
                 onClick={() => setShowAddForm(true)}
+                aria-label="Add Income"
               >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Income
+                <Plus className="h-4 w-4 mr-1 md:mr-2" />
+                <span className="md:hidden">Add</span>
+                <span className="hidden md:inline">Add Income</span>
               </Button>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-3 md:p-6 pt-0 md:pt-0">
               <Tabs 
                 defaultValue="all" 
                 className="w-full"
                 value={activeTab}
                 onValueChange={setActiveTab}
               >
-                <TabsList className="bg-[#2D2D2D] text-[#CCCCCC]">
+                <TabsList className="bg-[#2D2D2D] text-[#CCCCCC] grid grid-cols-3 w-full md:inline-flex md:w-auto">
                   <TabsTrigger 
                     value="all" 
                     className="data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
@@ -212,8 +288,10 @@ const IncomePage = ({ userId }: IncomePageProps) => {
                       <div className="h-8 bg-[#2D2D2D] rounded w-full mb-4"></div>
                       <div className="h-8 bg-[#2D2D2D] rounded w-full mb-4"></div>
                     </div>
-                  ) : incomes && incomes.length > 0 ? (
-                    <div className="rounded-md border border-[#2D2D2D]">
+                ) : incomes && incomes.length > 0 ? (
+                  <>
+                    {renderMobileIncomeCards(incomes)}           
+                    <div className="hidden md:block rounded-md border border-[#2D2D2D]">
                       <Table>
                         <TableHeader className="bg-[#2D2D2D]">
                           <TableRow>
@@ -258,7 +336,8 @@ const IncomePage = ({ userId }: IncomePageProps) => {
                         </TableBody>
                       </Table>
                     </div>
-                  ) : (
+                  </>
+              ) : (
                     <div className="text-center py-10 text-[#CCCCCC]">
                       <p className="text-lg mb-2">No income records found</p>
                       <p className="text-sm text-[#999999]">Start adding your income sources to track them</p>
@@ -282,7 +361,7 @@ const IncomePage = ({ userId }: IncomePageProps) => {
                     </div>
                   ) : incomes && incomes.length > 0 ? (
                     <div className="space-y-4">
-                      <div className="flex justify-between items-center">
+                      <div className="hidden md:flex justify-between items-center">
                         <h3 className="text-lg text-white">Monthly Income Breakdown</h3>
                         <Button 
                           className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200]"
@@ -293,7 +372,9 @@ const IncomePage = ({ userId }: IncomePageProps) => {
                         </Button>
                       </div>
                       
-                      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      {renderMobileIncomeCards(incomes, false, true)}
+                      
+                      <div className="hidden md:grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                         {incomes.map((income) => (
                           <div key={income.id} className="bg-[#2D2D2D] rounded-lg p-4 hover:shadow-md transition-shadow">
                             <div className="flex justify-between items-start mb-2">
@@ -354,8 +435,14 @@ const IncomePage = ({ userId }: IncomePageProps) => {
                       <div className="h-8 bg-[#2D2D2D] rounded w-full mb-4"></div>
                       <div className="h-8 bg-[#2D2D2D] rounded w-full mb-4"></div>
                     </div>
-                  ) : incomes && incomes.filter(i => i.recurring).length > 0 ? (
-                    <div className="rounded-md border border-[#2D2D2D]">
+                ) : incomes && incomes.filter(i => i.recurring).length > 0 ? (
+                  <>
+                    {renderMobileIncomeCards(
+                      incomes.filter(i => i.recurring),
+                      true
+                    )}
+                
+                    <div className="hidden md:block rounded-md border border-[#2D2D2D]">
                       <Table>
                         <TableHeader className="bg-[#2D2D2D]">
                           <TableRow>
@@ -400,7 +487,8 @@ const IncomePage = ({ userId }: IncomePageProps) => {
                         </TableBody>
                       </Table>
                     </div>
-                  ) : (
+                  </>
+              ) : (
                     <div className="text-center py-10 text-[#CCCCCC]">
                       <p className="text-lg mb-2">No recurring income found</p>
                       <p className="text-sm text-[#999999]">Add recurring income for better tracking</p>
