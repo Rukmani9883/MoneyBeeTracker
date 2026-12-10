@@ -262,18 +262,24 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           <Card className="bg-[#1E1E1E] border-[#2D2D2D] col-span-1 lg:col-span-2">
-            <CardHeader>
-              <div className="flex flex-row items-center justify-between">
-                <CardTitle className="text-white text-xl font-semibold">Savings Overview</CardTitle>
-                <Button 
-                  className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200]"
+            <CardHeader className="p-3 md:p-6">
+              <div className="flex flex-row items-center justify-between gap-2">
+                <CardTitle className="text-white text-lg md:text-xl font-semibold">
+                  Savings Overview
+                </CardTitle>
+            
+                <Button
+                  className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200] shrink-0 h-8 md:h-10 px-2.5 md:px-4 text-xs md:text-sm"
                   onClick={() => setIsSettingGoal(true)}
+                  aria-label="Set Monthly Goal"
                 >
-                  <Target className="h-4 w-4 mr-2" />
-                  Set Monthly Goal
+                  <Target className="h-4 w-4 mr-1 md:mr-2" />
+                  <span className="md:hidden">Set Goal</span>
+                  <span className="hidden md:inline">Set Monthly Goal</span>
                 </Button>
               </div>
-              <CardDescription className="text-[#CCCCCC]">
+            
+              <CardDescription className="text-[#CCCCCC] text-xs md:text-sm">
                 Track your savings progress over time
               </CardDescription>
             </CardHeader>
