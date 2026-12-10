@@ -38,7 +38,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Pencil, Trash2, Plus, Filter } from "lucide-react";
+import { Pencil, Trash2, Plus, Filter, Calendar } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface ExpensesPageProps {
@@ -174,39 +174,44 @@ expenses?.forEach((expense) => {
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           <Card className="bg-[#1E1E1E] border-[#2D2D2D] col-span-1 lg:col-span-2">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-white text-xl font-semibold">Expense Overview</CardTitle>
-              <Button 
-                className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200]"
+            <CardHeader className="flex flex-row items-center justify-between gap-2 p-3 md:p-6 pb-2 md:pb-2">
+              <CardTitle className="text-white text-lg md:text-xl font-semibold">
+                Expense Overview
+              </CardTitle>
+            
+              <Button
+                className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200] shrink-0 h-8 md:h-10 px-2.5 md:px-4 text-xs md:text-sm"
                 onClick={() => setShowAddForm(true)}
+                aria-label="Add Expense"
               >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Expense
+                <Plus className="h-4 w-4 mr-1 md:mr-2" />
+                <span className="md:hidden">Add</span>
+                <span className="hidden md:inline">Add Expense</span>
               </Button>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-3 md:p-6 pt-0 md:pt-0">
               <Tabs 
                 defaultValue="all" 
                 className="w-full"
                 value={activeTab}
                 onValueChange={setActiveTab}
               >
-                <TabsList className="bg-[#2D2D2D] text-[#CCCCCC]">
+                <TabsList className="bg-[#2D2D2D] text-[#CCCCCC] grid grid-cols-3 w-full md:inline-flex md:w-auto">
                   <TabsTrigger 
                     value="all" 
-                    className="data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
+                    className="px-1 text-xs md:px-3 md:text-sm data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
                   >
                     All
                   </TabsTrigger>
                   <TabsTrigger 
                     value="categories" 
-                    className="data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
+                    className="px-1 text-xs md:px-3 md:text-sm data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
                   >
                     Categories
                   </TabsTrigger>
                  <TabsTrigger 
                    value="weekly" 
-                   className="data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
+                   className="px-1 text-xs md:px-3 md:text-sm data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
                    >
                    By Weekday
                  </TabsTrigger>
@@ -219,8 +224,74 @@ expenses?.forEach((expense) => {
                       <div className="h-8 bg-[#2D2D2D] rounded w-full mb-4"></div>
                       <div className="h-8 bg-[#2D2D2D] rounded w-full mb-4"></div>
                     </div>
-                  ) : expenses && expenses.length > 0 ? (
-                    <div className="rounded-md border border-[#2D2D2D]">
+                ) : expenses && expenses.length > 0 ? (
+                  <>
+                    {/* Mobile expense cards */}
+                    <div className="space-y-3 md:hidden">
+                      {expenses.map((expense) => (
+                        <div
+                          key={expense.id}
+                          className="bg-[#252525] border border-[#353535] rounded-lg p-3"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <h4 className="font-medium text-white break-words">
+                                {expense.name}
+                              </h4>
+                
+                              <p className="text-sm text-[#999999] mt-1 break-words">
+                                {expense.category}
+                              </p>
+                            </div>
+                
+                            <div className="font-mono font-medium text-[#F44336] text-base text-right max-w-[50%] break-all">
+                              {formatCurrency(expense.amount)}
+                            </div>
+                          </div>
+                
+                          <div className="flex items-center justify-between gap-2 mt-3 pt-2 border-t border-[#383838]">
+                            <div className="flex items-center gap-2 text-xs text-[#999999] min-w-0">
+                              <Calendar className="h-4 w-4 shrink-0" />
+                
+                              <span>
+                                {formatDateRelative(expense.date)}
+                              </span>
+                            </div>
+                
+                            {expense.isBillPayment ? (
+                              <span className="text-xs text-[#4CAF50] shrink-0">
+                                Paid Bill
+                              </span>
+                            ) : (
+                              <div className="flex items-center gap-1 shrink-0">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-10 w-10 text-[#CCCCCC] hover:text-white hover:bg-[#2D2D2D]"
+                                  onClick={() => setEditingExpense(expense)}
+                                  aria-label="Edit expense"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-10 w-10 text-[#F44336] hover:bg-[#2D2D2D]"
+                                  onClick={() => setDeletingExpenseId(expense.id)}
+                                  aria-label="Delete expense"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                
+                    {/* Desktop expense table */}
+                    <div className="hidden md:block rounded-md border border-[#2D2D2D]">
                       <Table>
                         <TableHeader className="bg-[#2D2D2D]">
                           <TableRow>
@@ -272,6 +343,7 @@ expenses?.forEach((expense) => {
                         </TableBody>
                       </Table>
                     </div>
+                  </>
                   ) : (
                     <div className="text-center py-10 text-[#CCCCCC]">
                       <p className="text-lg mb-2">No expense records found</p>
