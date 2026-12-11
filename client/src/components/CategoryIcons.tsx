@@ -100,7 +100,7 @@ export const DebtIcon = ({ color = "text-[#F44336]" }) => (
       <path d="M6 6l12 12"></path>
       <path d="M12 3v18"></path>
     </svg>
-  </AnimatedIcon>
+  </AnimatedIcon> 
 );
 
 // Returns the appropriate animated icon based on the category
