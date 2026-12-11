@@ -185,6 +185,8 @@ const Dashboard = ({ userId }: DashboardProps) => {
             iconColor=""
             linkTo="/debt"
           />
+          </div>
+
 
         {/* Expense Chart & Vault */}
         <div className="grid grid-cols-1 lg:grid-cols-10 gap-6 mb-6">
