@@ -248,5 +248,8 @@ const UpcomingBills = ({ userId, limit = 4, month, year }: UpcomingBillsProps) =
     </div>
   </div>
 );
+};
+
+export default UpcomingBills;
 
 export default UpcomingBills;
