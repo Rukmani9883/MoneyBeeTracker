@@ -12,7 +12,8 @@ import {
   ShoppingIcon, 
   InvestmentIcon, 
   UtilitiesIcon,
-  OtherIcon
+  OtherIcon,
+  DebtIcon
 } from "@/components/CategoryIcons";
 import AnimatedIcon from "@/components/AnimatedIcon";
 import ExpenseChart from "@/components/ExpenseChart";
@@ -180,17 +181,10 @@ const Dashboard = ({ userId }: DashboardProps) => {
           <SummaryCard
             title="Total Debt"
             amount={summary?.totalDebt || 0}
-            icon={
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-[#F44336]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 6L6 18"></path>
-                <path d="M6 6l12 12"></path>
-                <path d="M12 3v18"></path>
-              </svg>
-            }
+            icon={<DebtIcon color="text-[#F44336]" />}
             iconColor=""
             linkTo="/debt"
           />
-        </div>
 
         {/* Expense Chart & Vault */}
         <div className="grid grid-cols-1 lg:grid-cols-10 gap-6 mb-6">
