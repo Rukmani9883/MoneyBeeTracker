@@ -244,12 +244,9 @@ const UpcomingBills = ({ userId, limit = 4, month, year }: UpcomingBillsProps) =
           className="w-full bg-[#2D2D2D] hover:bg-[#2D2D2D]/80 py-2 rounded-lg text-[#CCCCCC] text-sm transition-colors"
         >
           Add New Bill
-        </button>
-      </div>
-        Add New Bill
       </button>
     </div>
-  );
-};
+  </div>
+);
 
 export default UpcomingBills;
