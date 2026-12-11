@@ -228,7 +228,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                 Track your progress towards your financial goals
               </CardDescription>
             </CardHeader>      
-            <CardContent>
+            <CardContent className="p-3 md:p-6 pt-0 md:pt-0">
               {isLoading ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {[1, 2, 3, 4].map(i => (
