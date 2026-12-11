@@ -77,16 +77,16 @@ const Sidebar = ({ activePath }: SidebarProps) => {
   return (
     <>
       {/* Mobile navigation header */}
-      <div className="md:hidden flex items-center justify-between bg-[#1E1E1E] px-4 py-3 border-b border-[#2D2D2D]">
+      <div className="md:hidden sticky top-0 z-30 flex items-center justify-between bg-[#1E1E1E] px-4 py-3 border-b border-[#2D2D2D]">
         <button
           type="button"
           onClick={() => setIsMobileMenuOpen(true)}
-          className="p-2 text-[#FFD700] rounded-lg hover:bg-[#2D2D2D]"
+          className="w-10 h-10 flex items-center justify-start -ml-1 text-[#FFD700] rounded-lg hover:bg-[#2D2D2D]"
           aria-label="Open navigation menu"
           aria-expanded={isMobileMenuOpen}
           aria-controls="moneybee-sidebar"
         >
-          <Menu className="h-6 w-6" />
+          <Menu className="h-7 w-8" />
         </button>
   
         <div className="flex items-center justify-center gap-2">
