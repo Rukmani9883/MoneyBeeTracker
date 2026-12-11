@@ -21,7 +21,7 @@ const Header = ({
 
   return (
     <>
-      <header className="bg-[#1E1E1E] sticky top-0 z-10 border-b border-[#2D2D2D]">
+      <header className="bg-[#1E1E1E] md:sticky md:top-0 z-10 border-b border-[#2D2D2D]">
         <div className="flex items-center justify-between gap-3 p-4">
 
           {/* Page title and date */}
