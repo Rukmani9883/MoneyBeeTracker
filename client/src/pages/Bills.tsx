@@ -358,16 +358,22 @@ const BillsPage = ({ userId }: BillsPageProps) => {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           <Card className="bg-[#1E1E1E] border-[#2D2D2D] col-span-1 lg:col-span-2">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-white text-xl font-semibold">EMI & Bills Manager</CardTitle>
-              <Button 
-                className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200]"
+            <CardHeader className="flex flex-row items-center justify-between gap-2 p-3 md:p-6 pb-2 md:pb-2">
+              <CardTitle className="text-white text-lg md:text-xl font-semibold">
+                EMI & Bills Manager
+              </CardTitle>
+            
+              <Button
+                className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200] shrink-0 h-8 md:h-10 px-2.5 md:px-4 text-xs md:text-sm"
                 onClick={() => setShowAddForm(true)}
+                aria-label="Add Bill"
               >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Bill
+                <Plus className="h-4 w-4 mr-1 md:mr-2" />
+                <span className="md:hidden">Add</span>
+                <span className="hidden md:inline">Add Bill</span>
               </Button>
             </CardHeader>
+            <CardContent className="p-3 md:p-6 pt-0 md:pt-0">
             <CardContent>
               <Tabs 
                 defaultValue="upcoming" 
@@ -375,28 +381,28 @@ const BillsPage = ({ userId }: BillsPageProps) => {
                 value={activeTab}
                 onValueChange={setActiveTab}
               >
-                <TabsList className="bg-[#2D2D2D] text-[#CCCCCC]">
+                <TabsList className="bg-[#2D2D2D] text-[#CCCCCC] grid grid-cols-4 w-full md:inline-flex md:w-auto">
                   <TabsTrigger 
                     value="upcoming" 
-                    className="data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
+                    className="px-1 text-xs md:px-3 md:text-sm data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
                   >
                     Upcoming
                   </TabsTrigger>
                   <TabsTrigger 
                     value="past-due" 
-                    className="data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
+                    className="px-1 text-xs md:px-3 md:text-sm data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
                   >
                     Past Due
                   </TabsTrigger>
                   <TabsTrigger 
                     value="all" 
-                    className="data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
+                    className="px-1 text-xs md:px-3 md:text-sm data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
                   >
                     All Bills
                   </TabsTrigger>
                   <TabsTrigger 
                     value="paid" 
-                    className="data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
+                    className="px-1 text-xs md:px-3 md:text-sm data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
                   >
                     Paid
                   </TabsTrigger>
@@ -410,8 +416,95 @@ const BillsPage = ({ userId }: BillsPageProps) => {
                       <div className="h-8 bg-[#2D2D2D] rounded w-full mb-4"></div>
                     </div>
                   ) : filteredBills.length > 0 ? (
-                    <div className="rounded-md border border-[#2D2D2D]">
-                      <Table>
+                    <>
+                      {/* Mobile bill cards */}
+                      <div className="space-y-3 md:hidden">
+                        {filteredBills.map((bill) => (
+                          <div
+                            key={bill.id}
+                            className="bg-[#252525] border border-[#353535] rounded-lg p-3"
+                          >
+                            {/* Bill name, category and amount */}
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1">
+                                <h4 className="font-medium text-white break-words">
+                                  {bill.name}
+                                </h4>
+                  
+                                <p className="text-sm text-[#999999] mt-1 break-words">
+                                  {bill.category}
+                                </p>
+                              </div>
+                  
+                              <div className="font-mono font-medium text-white text-base text-right max-w-[50%] break-all">
+                                {formatCurrency(bill.amount)}
+                              </div>
+                            </div>
+                  
+                            {/* Frequency and status */}
+                            <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+                              <span className="text-xs text-[#999999]">
+                                {bill.recurring
+                                  ? `Recurring (${bill.frequency})`
+                                  : "One-time"}
+                              </span>
+                  
+                              {getBillStatus(bill)}
+                            </div>
+                  
+                            {/* Due date and action buttons */}
+                            <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2 border-t border-[#383838]">
+                              <div className="flex items-center gap-2 text-xs text-[#999999] min-w-0">
+                                <Calendar className="h-4 w-4 shrink-0" />
+                  
+                                <span>
+                                  {bill.isPaid
+                                    ? "Paid"
+                                    : getDueText(bill.dueDate.toString())}
+                                </span>
+                              </div>
+                  
+                              <div className="flex items-center gap-1 shrink-0 ml-auto">
+                                {!bill.isPaid && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 px-2 text-xs text-[#4CAF50] border-[#4CAF50] hover:bg-[#4CAF50]/10"
+                                    onClick={() => markAsPaidMutation.mutate(bill.id)}
+                                  >
+                                    <CheckCircle className="h-4 w-4 mr-1" />
+                                    Pay
+                                  </Button>
+                                )}
+                  
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-10 w-10 text-[#CCCCCC] hover:text-white hover:bg-[#2D2D2D]"
+                                  onClick={() => setEditingBill(bill)}
+                                  aria-label="Edit bill"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                  
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-10 w-10 text-[#F44336] hover:bg-[#2D2D2D]"
+                                  onClick={() => setDeletingBillId(bill.id)}
+                                  aria-label="Delete bill"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                  
+                      {/* Desktop bill table */}
+                      <div className="hidden md:block rounded-md border border-[#2D2D2D]">
+                        <Table>
                         <TableHeader className="bg-[#2D2D2D]">
                           <TableRow>
                             <TableHead className="text-[#CCCCCC]">Name</TableHead>
@@ -475,6 +568,7 @@ const BillsPage = ({ userId }: BillsPageProps) => {
                         </TableBody>
                       </Table>
                     </div>
+                    </>
                   ) : (
                     <div className="text-center py-10 text-[#CCCCCC]">
                       <p className="text-lg mb-2">No {activeTab === 'past-due' ? 'overdue' : activeTab} bills found</p>
