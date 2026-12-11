@@ -285,7 +285,12 @@ const DebtPage = ({ userId }: DebtPageProps) => {
 
   return (
     <>
-      <Header title="Debt Manager" userId={userId} />
+      <Header
+        title="Debt Manager"
+        userId={userId}
+        onAdd={() => setShowAddForm(true)}
+        addLabel="Add Debt"
+      />
       
       <div className="p-4 md:p-6 fade-in">
         <div className="flex flex-col gap-3 mb-4 p-3 rounded-lg border border-[#333333] bg-[#1E1E1E] md:flex-row md:items-center md:gap-4 md:p-0 md:border-0 md:bg-transparent md:rounded-none">
