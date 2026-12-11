@@ -245,8 +245,13 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
 
   return (
     <>
-      <Header title="Savings" userId={userId} />
-      
+      <Header
+        title="Savings Tracker"
+        userId={userId}
+        onAdd={() => setIsSettingGoal(true)}
+        addLabel="Set Monthly Goal"
+      />
+            
       <div className="p-4 md:p-6 fade-in">
         <div className="flex flex-col gap-3 mb-4 p-3 rounded-lg border border-[#333333] bg-[#1E1E1E] md:flex-row md:items-center md:gap-4 md:p-0 md:border-0 md:bg-transparent md:rounded-none">
           <div className="flex items-center gap-2">
