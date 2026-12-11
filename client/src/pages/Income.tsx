@@ -223,7 +223,12 @@ const IncomePage = ({ userId }: IncomePageProps) => {
 
   return (
     <>
-      <Header title="Income" userId={userId} />
+      <Header
+        title="Income Tracker"
+        userId={userId}
+        onAdd={() => setShowAddForm(true)}
+        addLabel="Add Income"
+      />
       
       <div className="p-4 md:p-6 fade-in">
         <div className="flex flex-col gap-3 mb-4 p-3 rounded-lg border border-[#333333] bg-[#1E1E1E] md:flex-row md:items-center md:gap-4 md:p-0 md:border-0 md:bg-transparent md:rounded-none">
