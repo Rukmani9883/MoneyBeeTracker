@@ -4,6 +4,7 @@ import { format, differenceInDays } from "date-fns";
 import { apiRequest } from "@/lib/queryClient";
 import { useEffect, useCallback } from "react";
 import { notifyFinancialDataChanged } from "@/lib/eventUtils";
+import { useLocation } from "wouter";
 
 interface UpcomingBillsProps {
   userId: number;
@@ -14,6 +15,7 @@ interface UpcomingBillsProps {
 
 const UpcomingBills = ({ userId, limit = 4, month, year }: UpcomingBillsProps) => {
   const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
   
   // Get current month and year if not provided
   const currentDate = new Date();
@@ -235,7 +237,11 @@ const UpcomingBills = ({ userId, limit = 4, month, year }: UpcomingBillsProps) =
         </div>
       )}
       
-      <button className="w-full mt-4 bg-[#2D2D2D] hover:bg-[#2D2D2D]/80 py-2 rounded-lg text-[#CCCCCC] text-sm transition-colors">
+      <button
+        type="button"
+        onClick={() => navigate("/bills")}
+        className="w-full mt-4 bg-[#2D2D2D] hover:bg-[#2D2D2D]/80 py-2 rounded-lg text-[#CCCCCC] text-sm transition-colors"
+      >
         Add New Bill
       </button>
     </div>
