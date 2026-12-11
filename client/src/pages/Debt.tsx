@@ -34,7 +34,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Pencil, Trash2, Filter } from "lucide-react";
+import { Plus, Pencil, Trash2, Filter, Calendar } from "lucide-react";
 import DebtForm from "@/components/DebtForm";
 import {
   PieChart,
@@ -193,6 +193,96 @@ const DebtPage = ({ userId }: DebtPageProps) => {
   const COLORS = ['#F44336', '#2196F3', '#FFD700', '#FF9800', '#9C27B0', '#4CAF50'];
   const GREEN_COLORS = ['#4CAF50', '#8BC34A', '#009688', '#2E7D32', '#00695C', '#388E3C'];
 
+  const renderMobileDebtCards = (
+  records: Debt[],
+  isOwedByUser: boolean
+) => (
+  <div className="space-y-3 md:hidden">
+    {records.map((debt) => (
+      <div
+        key={debt.id}
+        className="bg-[#252525] border border-[#353535] rounded-lg p-3"
+      >
+        {/* Debt name, category and remaining amount */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h4 className="font-medium text-white break-words">
+              {debt.name}
+            </h4>
+
+            <p className="text-sm text-[#999999] mt-1 break-words">
+              {debt.category || (isOwedByUser ? "Other" : "Personal Loan")}
+            </p>
+          </div>
+
+          <div className="text-right max-w-[50%]">
+            <p className="text-xs text-[#999999] mb-1">
+              Remaining
+            </p>
+
+            <div
+              className={`font-mono font-medium text-base break-all ${
+                isOwedByUser ? "text-[#F44336]" : "text-[#4CAF50]"
+              }`}
+            >
+              {formatCurrency(debt.remainingAmount)}
+            </div>
+          </div>
+        </div>
+
+        {/* Monthly payment */}
+        <div className="flex items-center justify-between gap-2 mt-3">
+          <span className="text-sm text-[#999999]">
+            Monthly Payment
+          </span>
+
+          <span className="font-mono text-sm text-[#CCCCCC] text-right break-all">
+            {debt.monthlyPayment
+              ? formatCurrency(debt.monthlyPayment)
+              : "N/A"}
+          </span>
+        </div>
+
+        {/* Due date and action buttons */}
+        <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2 border-t border-[#383838]">
+          <div className="flex items-center gap-2 text-xs text-[#999999] min-w-0">
+            {debt.dueDate && (
+              <>
+                <Calendar className="h-4 w-4 shrink-0" />
+                <span>
+                  Due: {formatDateRelative(debt.dueDate)}
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0 ml-auto">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 text-[#CCCCCC] hover:text-white hover:bg-[#2D2D2D]"
+              onClick={() => setEditingDebt(debt)}
+              aria-label="Edit debt"
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 text-[#F44336] hover:bg-[#2D2D2D]"
+              onClick={() => setDeletingDebtId(debt.id)}
+              aria-label="Delete debt"
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
   return (
     <>
       <Header title="Debt Manager" userId={userId} />
@@ -348,33 +438,38 @@ const DebtPage = ({ userId }: DebtPageProps) => {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           <Card className="bg-[#1E1E1E] border-[#2D2D2D] col-span-1 lg:col-span-2">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-white text-xl font-semibold">Debt Manager</CardTitle>
-              <Button 
-                className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200]"
+            <CardHeader className="flex flex-row items-center justify-between gap-2 p-3 md:p-6 pb-2 md:pb-2">
+              <CardTitle className="text-white text-lg md:text-xl font-semibold">
+                Debt Manager
+              </CardTitle>
+            
+              <Button
+                className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200] shrink-0 h-8 md:h-10 px-2.5 md:px-4 text-xs md:text-sm"
                 onClick={() => setShowAddForm(true)}
+                aria-label="Add Debt"
               >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Debt
+                <Plus className="h-4 w-4 mr-1 md:mr-2" />
+                <span className="md:hidden">Add</span>
+                <span className="hidden md:inline">Add Debt</span>
               </Button>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-3 md:p-6 pt-0 md:pt-0">
               <Tabs 
                 defaultValue="you-owe" 
                 className="w-full"
                 value={activeTab}
                 onValueChange={setActiveTab}
               >
-                <TabsList className="bg-[#2D2D2D] text-[#CCCCCC]">
+                <TabsList className="bg-[#2D2D2D] text-[#CCCCCC] grid grid-cols-2 w-full md:inline-flex md:w-auto">
                   <TabsTrigger 
                     value="you-owe" 
-                    className="data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
+                    className="px-1 text-xs md:px-3 md:text-sm data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
                   >
                     Debts I Owe
                   </TabsTrigger>
                   <TabsTrigger 
                     value="owed-to-you" 
-                    className="data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
+                    className="px-1 text-xs md:px-3 md:text-sm data-[state=active]:bg-[#FFD700] data-[state=active]:text-[#121212]"
                   >
                     Debts Owed to You
                   </TabsTrigger>
@@ -387,8 +482,11 @@ const DebtPage = ({ userId }: DebtPageProps) => {
                       <div className="h-8 bg-[#2D2D2D] rounded w-full mb-4"></div>
                       <div className="h-8 bg-[#2D2D2D] rounded w-full mb-4"></div>
                     </div>
-                  ) : filteredDebts.length > 0 ? (
-                    <div className="rounded-md border border-[#2D2D2D]">
+                ) : filteredDebts.length > 0 ? (
+                  <>
+                    {renderMobileDebtCards(filteredDebts, true)}
+                
+                    <div className="hidden md:block rounded-md border border-[#2D2D2D]">
                       <Table>
                         <TableHeader className="bg-[#2D2D2D]">
                           <TableRow>
@@ -440,6 +538,7 @@ const DebtPage = ({ userId }: DebtPageProps) => {
                         </TableBody>
                       </Table>
                     </div>
+                  </>
                   ) : (
                     <div className="text-center py-10 text-[#CCCCCC]">
                       <p className="text-lg mb-2">No debts found that I owe</p>
@@ -462,8 +561,11 @@ const DebtPage = ({ userId }: DebtPageProps) => {
                       <div className="h-8 bg-[#2D2D2D] rounded w-full mb-4"></div>
                       <div className="h-8 bg-[#2D2D2D] rounded w-full mb-4"></div>
                     </div>
-                  ) : filteredDebts.length > 0 ? (
-                    <div className="rounded-md border border-[#2D2D2D]">
+                ) : filteredDebts.length > 0 ? (
+                  <>
+                    {renderMobileDebtCards(filteredDebts, false)}
+                
+                    <div className="hidden md:block rounded-md border border-[#2D2D2D]">
                       <Table>
                         <TableHeader className="bg-[#2D2D2D]">
                           <TableRow>
@@ -515,6 +617,7 @@ const DebtPage = ({ userId }: DebtPageProps) => {
                         </TableBody>
                       </Table>
                     </div>
+                  </>
                   ) : (
                     <div className="text-center py-10 text-[#CCCCCC]">
                       <p className="text-lg mb-2">No debts owed to you</p>
