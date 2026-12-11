@@ -374,7 +374,6 @@ const BillsPage = ({ userId }: BillsPageProps) => {
               </Button>
             </CardHeader>
             <CardContent className="p-3 md:p-6 pt-0 md:pt-0">
-            <CardContent>
               <Tabs 
                 defaultValue="upcoming" 
                 className="w-full"
