@@ -5,9 +5,16 @@ import AddTransactionModal from "./AddTransactionModal";
 interface HeaderProps {
   title: string;
   userId: number;
+  onAdd?: () => void;
+  addLabel?: string;
 }
 
-const Header = ({ title, userId }: HeaderProps) => {
+const Header = ({
+  title,
+  userId,
+  onAdd,
+  addLabel = "Add Transaction"
+}: HeaderProps) => {
   const [showModal, setShowModal] = useState(false);
   const currentDate = new Date();
   const monthYear = format(currentDate, "MMMM yyyy");
@@ -55,9 +62,15 @@ const Header = ({ title, userId }: HeaderProps) => {
             {/* Add Transaction button */}
             <button
               type="button"
-              aria-label="Add Transaction"
+              aria-label={addLabel}
               className="bg-[#FFD700] hover:bg-yellow-600 text-[#121212] font-medium px-3 md:px-4 py-2 rounded-lg transition-colors flex items-center whitespace-nowrap"
-              onClick={() => setShowModal(true)}
+              onClick={() => {
+                if (onAdd) {
+                  onAdd();
+                } else {
+                  setShowModal(true);
+                }
+              }}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -74,7 +87,7 @@ const Header = ({ title, userId }: HeaderProps) => {
               </svg>
 
               <span className="md:hidden">Add</span>
-              <span className="hidden md:inline">Add Transaction</span>
+              <span className="hidden md:inline">{addLabel}</span>
             </button>
 
           </div>
