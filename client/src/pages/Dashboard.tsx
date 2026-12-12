@@ -134,7 +134,7 @@ const Dashboard = ({ userId }: DashboardProps) => {
         </div>
         
         {/* Financial Summary */}
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-3 gap-4 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-3 gap-4 mb-6 staggered-cards">
           <SummaryCard
             title="Total Income"
             amount={summary?.totalIncome || 0}
