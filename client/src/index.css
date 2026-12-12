@@ -122,4 +122,29 @@
       transform: scaleX(1);
     }
   }
+
+    /* Staggered card entrance */
+  @media (prefers-reduced-motion: no-preference) {
+    .staggered-cards > * {
+      animation: cardEntrance 0.4s ease-out backwards;
+    }
+
+    .staggered-cards > :nth-child(1) { animation-delay: 0ms; }
+    .staggered-cards > :nth-child(2) { animation-delay: 80ms; }
+    .staggered-cards > :nth-child(3) { animation-delay: 160ms; }
+    .staggered-cards > :nth-child(4) { animation-delay: 240ms; }
+    .staggered-cards > :nth-child(5) { animation-delay: 320ms; }
+    .staggered-cards > :nth-child(6) { animation-delay: 400ms; }
+  }
+
+  @keyframes cardEntrance {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
 }
