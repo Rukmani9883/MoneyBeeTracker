@@ -480,7 +480,7 @@ expenses?.forEach((expense) => {
                           </div>
                           <div className="h-2 bg-[#2D2D2D] rounded-full overflow-hidden">
                             <div 
-                              className="h-full rounded-full" 
+                              className="h-full rounded-full progress-bar" 
                               style={{ 
                                 width: `${(category.value / getTotalExpenses() * 100).toFixed(0)}%`,
                                 backgroundColor: COLORS[index % COLORS.length]
