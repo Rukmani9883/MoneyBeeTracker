@@ -38,7 +38,7 @@ const SummaryCard = ({ title, amount, subtitle, icon, iconColor, linkTo }: Summa
 
   return linkTo ? (
     <Link href={linkTo}>
-      <div className="bg-[#1E1E1E] rounded-xl p-4 shadow-lg cursor-pointer transform transition-transform hover:scale-[1.02] hover:shadow-xl h-auto md:h-32 flex flex-col justify-start md:justify-between">
+      <div className="bg-[#1E1E1E] rounded-xl p-4 shadow-lg cursor-pointer motion-safe:transition-all motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:-translate-y-1 hover:shadow-xl h-auto md:h-32 flex flex-col justify-start md:justify-between">
         {content}
       </div>
     </Link>
