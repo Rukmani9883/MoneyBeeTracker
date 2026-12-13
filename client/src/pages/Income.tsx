@@ -16,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import TransactionForm from "@/components/TransactionForm";
 import DateSelector from "@/components/DateSelector";
 import { useAnimation } from "@/components/animations/AnimationProvider";
@@ -528,69 +528,115 @@ const IncomePage = ({ userId }: IncomePageProps) => {
             </CardContent>
           </Card>
 
-          <Card className="bg-[#1E1E1E] border-[#2D2D2D]">
+          <Card className="bg-[#1E1E1E] border-[#2D2D2D] min-w-0">
             <CardHeader>
-              <CardTitle className="text-white text-xl font-semibold">Income Breakdown</CardTitle>
+              <CardTitle className="text-white text-xl font-semibold">
+                Income Breakdown
+              </CardTitle>
             </CardHeader>
+          
             <CardContent>
               <div className="flex flex-col">
-                <div className="text-center mb-2">
-                  <h3 className="text-[#CCCCCC] text-sm">Total Income</h3>
-                  <p className="text-2xl font-mono font-medium text-white">{formatCurrency(getTotalIncome())}</p>
-                </div>
-                
                 {chartData.length > 0 ? (
-                  <div className="h-64">
+                  <div className="h-64 relative">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
                           data={chartData}
                           cx="50%"
                           cy="50%"
-                          innerRadius={60}
-                          outerRadius={80}
-                          paddingAngle={5}
+                          innerRadius="58%"
+                          outerRadius="82%"
                           dataKey="value"
+                          nameKey="name"
+                          startAngle={90}
+                          endAngle={-270}
+                          paddingAngle={chartData.length > 1 ? 3 : 0}
+                          stroke="none"
+                          cornerRadius={5}
                           isAnimationActive={!prefersReducedMotion}
-                          animationBegin={0}
-                          animationDuration={800}
-                          animationEasing="ease-out"
-                          label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                          labelLine={false}
                         >
                           {chartData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                            <Cell
+                              key={`cell-${index}`}
+                              fill={COLORS[index % COLORS.length]}
+                            />
                           ))}
                         </Pie>
-                        <Tooltip 
-                          formatter={(value) => formatCurrency(value as number)}
-                          contentStyle={{ 
-                            backgroundColor: '#2D2D2D', 
-                            border: '1px solid #444', 
-                            borderRadius: '4px',
-                            color: '#F5F5F5'
+          
+                        <Tooltip
+                          formatter={(value) => {
+                            const amount = Number(value);
+                            const total = getTotalIncome();
+                            const percentage = total > 0
+                              ? ((amount / total) * 100).toFixed(1)
+                              : "0";
+          
+                            return `${formatCurrency(amount)} (${percentage}%)`;
                           }}
+                          contentStyle={{
+                            backgroundColor: "#2D2D2D",
+                            border: "1px solid #444",
+                            borderRadius: "8px",
+                            color: "#F5F5F5"
+                          }}
+                          itemStyle={{ color: "#FFFFFF" }}
                         />
                       </PieChart>
                     </ResponsiveContainer>
+          
+                    <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                      <span className="text-[#CCCCCC] text-xs">
+                        Total Income
+                      </span>
+          
+                      <span className="text-white text-lg font-mono font-semibold">
+                        {formatCurrency(getTotalIncome())}
+                      </span>
+          
+                      <span className="text-[#999999] text-xs mt-1">
+                        {chartData.length} {chartData.length === 1 ? "category" : "categories"}
+                      </span>
+                    </div>
                   </div>
                 ) : (
-                  <div className="h-64 flex items-center justify-center text-[#CCCCCC]">
-                    <p>No data to display</p>
+                  <div className="h-64 flex flex-col items-center justify-center text-[#CCCCCC]">
+                    <span className="text-sm">Total Income</span>
+                    <span className="text-2xl font-mono text-white mt-1">
+                      {formatCurrency(0)}
+                    </span>
+                    <p className="text-sm mt-2">No data to display</p>
                   </div>
                 )}
-                
-                <div className="mt-4 space-y-2">
+          
+                <div className="mt-4 space-y-3">
                   {chartData.map((category, index) => (
-                    <div key={index} className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <div 
-                          className="w-3 h-3 rounded-full mr-2" 
-                          style={{ backgroundColor: COLORS[index % COLORS.length] }}
-                        ></div>
-                        <span className="text-sm text-[#CCCCCC]">{category.name}</span>
+                    <div
+                      key={category.name}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div
+                          className="w-3 h-3 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: COLORS[index % COLORS.length]
+                          }}
+                        />
+          
+                        <div className="min-w-0">
+                          <p className="text-sm text-[#CCCCCC] break-words">
+                            {category.name}
+                          </p>
+          
+                          <p className="text-xs text-[#999999]">
+                            {getTotalIncome() > 0
+                              ? ((category.value / getTotalIncome()) * 100).toFixed(1)
+                              : "0"}%
+                          </p>
+                        </div>
                       </div>
-                      <span className="text-sm font-mono text-white">
+          
+                      <span className="text-sm font-mono text-white text-right max-w-[50%] break-all">
                         {formatCurrency(category.value)}
                       </span>
                     </div>
