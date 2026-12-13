@@ -118,17 +118,19 @@ const Sidebar = ({ activePath }: SidebarProps) => {
       </div>
   
       {/* Mobile sidebar backdrop */}
-      {isMobileMenuOpen && (
-        <div
-          className="fixed inset-0 bg-black/60 z-40 md:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
-          aria-hidden="true"
-        />
-      )}
+      <div
+        className={`fixed inset-0 bg-black/60 z-40 md:hidden motion-safe:transition-opacity motion-safe:duration-300 ${
+          isMobileMenuOpen
+            ? "opacity-100"
+            : "opacity-0 pointer-events-none"
+        }`}
+        onClick={() => setIsMobileMenuOpen(false)}
+        aria-hidden="true"
+      />
   
       <aside
         id="moneybee-sidebar"
-        className={`bg-[#1E1E1E] fixed inset-y-0 left-0 w-64 max-w-[85vw] flex flex-col border-r border-[#2D2D2D] z-50 transition-transform duration-300 ease-in-out md:visible md:translate-x-0 md:h-screen md:z-10 ${
+        className={`bg-[#1E1E1E] fixed inset-y-0 left-0 w-64 max-w-[85vw] flex flex-col border-r border-[#2D2D2D] z-50 motion-safe:transition-[transform,visibility] motion-safe:duration-300 motion-safe:ease-in-out md:visible md:translate-x-0 md:h-screen md:z-10 ${
           isMobileMenuOpen
             ? "visible translate-x-0"
             : "invisible -translate-x-full"
