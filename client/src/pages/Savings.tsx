@@ -308,9 +308,6 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
                       stroke="none"
                       cornerRadius={5}
                       isAnimationActive={!prefersReducedMotion}
-                      animationBegin={0}
-                      animationDuration={800}
-                      animationEasing="ease-out"
                     >
                       {chartData.map((entry, index) => (
                         <Cell
