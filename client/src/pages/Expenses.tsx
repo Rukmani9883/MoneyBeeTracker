@@ -372,43 +372,109 @@ expenses?.forEach((expense) => {
                       <div className="h-60 bg-[#2D2D2D] rounded w-full"></div>
                     </div>
                   ) : chartData.length > 0 ? (
-                    <div className="h-80">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={chartData}
-                            cx="50%"
-                            cy="50%"
-                            outerRadius={120}
-                            fill="#8884d8"
-                            dataKey="value"
-                            isAnimationActive={!prefersReducedMotion}
-                            animationBegin={0}
-                            animationDuration={800}
-                            animationEasing="ease-out"
-                            label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                    <div className="flex flex-col">
+                      <div className="h-64 relative">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={chartData}
+                              cx="50%"
+                              cy="50%"
+                              innerRadius="58%"
+                              outerRadius="82%"
+                              dataKey="value"
+                              nameKey="name"
+                              startAngle={90}
+                              endAngle={-270}
+                              paddingAngle={chartData.length > 1 ? 3 : 0}
+                              stroke="none"
+                              cornerRadius={5}
+                              isAnimationActive={!prefersReducedMotion}
+                            >
+                              {chartData.map((entry, index) => (
+                                <Cell
+                                  key={`cell-${index}`}
+                                  fill={COLORS[index % COLORS.length]}
+                                />
+                              ))}
+                            </Pie>
+                
+                            <Tooltip
+                              formatter={(value) => {
+                                const amount = Number(value);
+                                const total = getTotalExpenses();
+                                const percentage = total > 0
+                                  ? ((amount / total) * 100).toFixed(1)
+                                  : "0";
+                
+                                return `${formatCurrency(amount)} (${percentage}%)`;
+                              }}
+                              contentStyle={{
+                                backgroundColor: "#2D2D2D",
+                                border: "1px solid #444",
+                                borderRadius: "8px",
+                                color: "#F5F5F5"
+                              }}
+                              itemStyle={{ color: "#FFFFFF" }}
+                            />
+                          </PieChart>
+                        </ResponsiveContainer>
+                
+                        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                          <span className="text-[#CCCCCC] text-xs">
+                            Total Expenses
+                          </span>
+                
+                          <span className="text-white text-lg font-mono font-semibold">
+                            {formatCurrency(getTotalExpenses())}
+                          </span>
+                
+                          <span className="text-[#999999] text-xs mt-1">
+                            {chartData.length} {chartData.length === 1 ? "category" : "categories"}
+                          </span>
+                        </div>
+                      </div>
+                
+                      <div className="mt-4 space-y-3">
+                        {chartData.map((category, index) => (
+                          <div
+                            key={category.name}
+                            className="flex items-center justify-between gap-2"
                           >
-                            {chartData.map((entry, index) => (
-                              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                            ))}
-                          </Pie>
-                          <Tooltip 
-                            formatter={(value) => formatCurrency(value as number)}
-                            contentStyle={{ 
-                              backgroundColor: '#2D2D2D', 
-                              border: '1px solid #444', 
-                              borderRadius: '4px',
-                              color: '#F5F5F5'
-                            }}
-                          />
-                          <Legend formatter={(value) => <span style={{ color: '#CCCCCC' }}>{value}</span>} />
-                        </PieChart>
-                      </ResponsiveContainer>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div
+                                className="w-3 h-3 rounded-full shrink-0"
+                                style={{
+                                  backgroundColor: COLORS[index % COLORS.length]
+                                }}
+                              />
+                
+                              <div className="min-w-0">
+                                <p className="text-sm text-[#CCCCCC] break-words">
+                                  {category.name}
+                                </p>
+                
+                                <p className="text-xs text-[#999999]">
+                                  {getTotalExpenses() > 0
+                                    ? ((category.value / getTotalExpenses()) * 100).toFixed(1)
+                                    : "0"}%
+                                </p>
+                              </div>
+                            </div>
+                
+                            <span className="text-sm font-mono text-white text-right max-w-[50%] break-all">
+                              {formatCurrency(category.value)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   ) : (
                     <div className="text-center py-10 text-[#CCCCCC]">
                       <p className="text-lg mb-2">No expense data available</p>
-                      <p className="text-sm text-[#999999]">Add expenses to see category breakdown</p>
+                      <p className="text-sm text-[#999999]">
+                        Add expenses to see category breakdown
+                      </p>
                     </div>
                   )}
                 </TabsContent>
