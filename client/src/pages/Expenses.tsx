@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,6 +47,7 @@ interface ExpensesPageProps {
 }
 
 const ExpensesPage = ({ userId }: ExpensesPageProps) => {
+  const prefersReducedMotion = useReducedMotion();
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [deletingExpenseId, setDeletingExpenseId] = useState<number | null>(null);
@@ -380,6 +382,10 @@ expenses?.forEach((expense) => {
                             outerRadius={120}
                             fill="#8884d8"
                             dataKey="value"
+                            isAnimationActive={!prefersReducedMotion}
+                            animationBegin={0}
+                            animationDuration={800}
+                            animationEasing="ease-out"
                             label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
                           >
                             {chartData.map((entry, index) => (
@@ -447,7 +453,11 @@ expenses?.forEach((expense) => {
                           dataKey="amount" 
                           name="Expense" 
                           fill="#F44336" 
-                          radius={[4, 4, 0, 0]} 
+                          radius={[4, 4, 0, 0]}
+                          isAnimationActive={!prefersReducedMotion}
+                          animationBegin={0}
+                          animationDuration={800}
+                          animationEasing="ease-out"
                         />
                       </BarChart>
                     </ResponsiveContainer>
