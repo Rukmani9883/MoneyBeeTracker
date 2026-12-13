@@ -206,7 +206,7 @@ const UpcomingBills = ({ userId, limit = 4, month, year }: UpcomingBillsProps) =
           return (
             <div 
               key={bill.id} 
-              className={`flex items-center justify-between py-3 ${isLastItem ? '' : 'border-b border-[#2D2D2D]'}`}
+              className={`flex items-center justify-between py-3 hover:bg-[#252525] motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-out ${isLastItem ? '' : 'border-b border-[#2D2D2D]'}`}
             >
               <div className="flex items-center">
                 <div className={`w-10 h-10 rounded-full bg-[#2D2D2D]/60 flex items-center justify-center ${iconColor} mr-3`}>
