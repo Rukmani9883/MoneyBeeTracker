@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -34,6 +35,7 @@ interface SavingsPageProps {
 }
 
 const SavingsPage = ({ userId }: SavingsPageProps) => {
+  const prefersReducedMotion = useReducedMotion();
   const [isSettingGoal, setIsSettingGoal] = useState(false);
   const [goalAmount, setGoalAmount] = useState("");
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
@@ -305,6 +307,10 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
                       paddingAngle={chartData.length > 1 ? 3 : 0}
                       stroke="none"
                       cornerRadius={5}
+                      isAnimationActive={!prefersReducedMotion}
+                      animationBegin={0}
+                      animationDuration={800}
+                      animationEasing="ease-out"
                     >
                       {chartData.map((entry, index) => (
                         <Cell
