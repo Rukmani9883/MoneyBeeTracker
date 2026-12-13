@@ -147,4 +147,35 @@
       translate: 0 0;
     }
   }
+
+    /* Loading shimmer animation */
+  .loading-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .loading-shimmer::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(255, 255, 255, 0.08),
+        transparent
+      );
+      animation: loadingShimmer 1.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+  }
+
+  @keyframes loadingShimmer {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
 }
