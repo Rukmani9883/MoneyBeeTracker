@@ -180,7 +180,7 @@ const RecentTransactions = ({
           return (
             <div 
               key={`${transaction.id}-${transaction.type}-${index}`} 
-              className={`flex items-center justify-between py-3 ${isLastItem ? '' : 'border-b border-[#2D2D2D]'}`}
+              className={`flex items-center justify-between py-3 hover:bg-[#252525] motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-out ${isLastItem ? '' : 'border-b border-[#2D2D2D]'}`}
             >
               <div className="flex items-center">
                 <div className="mr-3">
