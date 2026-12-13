@@ -374,6 +374,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                         stroke="none"
                         cornerRadius={5}
                         isAnimationActive={!prefersReducedMotion}
+                        animationBegin={0}
                       >
                         {pieChartData.map((entry, index) => (
                           <Cell
