@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -41,7 +42,6 @@ import {
   Pie,
   Cell,
   ResponsiveContainer,
-  Legend,
   Tooltip
 } from "recharts";
 
@@ -50,6 +50,7 @@ interface DebtPageProps {
 }
 
 const DebtPage = ({ userId }: DebtPageProps) => {
+    const prefersReducedMotion = useReducedMotion();
   const [activeTab, setActiveTab] = useState("you-owe");
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingDebt, setEditingDebt] = useState<Debt | null>(null);
@@ -193,6 +194,132 @@ const DebtPage = ({ userId }: DebtPageProps) => {
   const COLORS = ['#F44336', '#2196F3', '#FFD700', '#FF9800', '#9C27B0', '#4CAF50'];
   const GREEN_COLORS = ['#4CAF50', '#8BC34A', '#009688', '#2E7D32', '#00695C', '#388E3C'];
 
+  const renderDebtDonut = (
+  data: { name: string; value: number }[],
+  total: number,
+  colors: string[],
+  centreLabel: string
+) => (
+  <div className="flex flex-col min-w-0">
+    <div className="h-64 relative">
+      {total > 0 && data.some(item => item.value > 0) ? (
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data}
+              cx="50%"
+              cy="50%"
+              innerRadius="58%"
+              outerRadius="82%"
+              dataKey="value"
+              nameKey="name"
+              startAngle={90}
+              endAngle={-270}
+              paddingAngle={
+                data.filter(item => item.value > 0).length > 1
+                  ? 3
+                  : 0
+              }
+              stroke="none"
+              cornerRadius={5}
+              isAnimationActive={!prefersReducedMotion}
+            >
+              {data.map((entry, index) => (
+                <Cell
+                  key={`cell-${index}`}
+                  fill={colors[index % colors.length]}
+                />
+              ))}
+            </Pie>
+
+            <Tooltip
+              formatter={(value) => {
+                const amount = Number(value);
+                const percentage = total > 0
+                  ? ((amount / total) * 100).toFixed(1)
+                  : "0";
+
+                return `${formatCurrency(amount)} (${percentage}%)`;
+              }}
+              contentStyle={{
+                backgroundColor: "#2D2D2D",
+                border: "1px solid #444",
+                borderRadius: "8px",
+                color: "#F5F5F5"
+              }}
+              itemStyle={{ color: "#FFFFFF" }}
+            />
+          </PieChart>
+        </ResponsiveContainer>
+      ) : (
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={[{ name: "Empty", value: 1 }]}
+              cx="50%"
+              cy="50%"
+              innerRadius="58%"
+              outerRadius="82%"
+              dataKey="value"
+              fill="#2D2D2D"
+              stroke="none"
+              isAnimationActive={false}
+            />
+          </PieChart>
+        </ResponsiveContainer>
+      )}
+
+      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+        <span className="text-[#CCCCCC] text-xs">
+          {centreLabel}
+        </span>
+
+        <span className="text-white text-lg font-mono font-semibold">
+          {formatCurrency(total)}
+        </span>
+
+        <span className="text-[#999999] text-xs mt-1">
+          {data.length} {data.length === 1 ? "category" : "categories"}
+        </span>
+      </div>
+    </div>
+
+    <div className="mt-4 space-y-3">
+      {data.map((category, index) => (
+        <div
+          key={category.name}
+          className="flex items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <div
+              className="w-3 h-3 rounded-full shrink-0"
+              style={{
+                backgroundColor: colors[index % colors.length]
+              }}
+            />
+
+            <div className="min-w-0">
+              <p className="text-sm text-[#CCCCCC] break-words">
+                {category.name}
+              </p>
+
+              <p className="text-xs text-[#999999]">
+                {total > 0
+                  ? ((category.value / total) * 100).toFixed(1)
+                  : "0"}%
+              </p>
+            </div>
+          </div>
+
+          <span className="text-sm font-mono text-white text-right max-w-[50%] break-all">
+            {formatCurrency(category.value)}
+          </span>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
   const renderMobileDebtCards = (
   records: Debt[],
   isOwedByUser: boolean
@@ -324,35 +451,13 @@ const DebtPage = ({ userId }: DebtPageProps) => {
               </CardDescription>
             </CardHeader>
             <CardContent className="p-4">
-              <div className="font-mono font-medium text-2xl text-white mb-4">{formatCurrency(totalYouOwe)}</div>
-              
               <div className="mb-4">
-                <div className="h-[200px]">
-                  {youOweChartData.length > 0 ? (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={youOweChartData}
-                          innerRadius={60}
-                          outerRadius={80}
-                          paddingAngle={2}
-                          dataKey="value"
-                          label={({name, percent}) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                          labelLine={false}
-                        >
-                          {youOweChartData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                          ))}
-                        </Pie>
-                        <Tooltip formatter={(value) => formatCurrency(value as number)} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  ) : (
-                    <div className="h-full flex items-center justify-center text-[#999999]">
-                      No debt data to display
-                    </div>
-                  )}
-                </div>
+                {renderDebtDonut(
+                  youOweChartData,
+                  totalYouOwe,
+                  COLORS,
+                  "Outstanding"
+                )}
               </div>
               
               <div className="mt-2 flex items-center justify-between text-[#CCCCCC]">
@@ -391,35 +496,13 @@ const DebtPage = ({ userId }: DebtPageProps) => {
               </CardDescription>
             </CardHeader>
             <CardContent className="p-4">
-              <div className="font-mono font-medium text-2xl text-white mb-4">{formatCurrency(totalOwedToYou)}</div>
-              
               <div className="mb-4">
-                <div className="h-[200px]">
-                  {owedToYouChartData.length > 0 ? (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={owedToYouChartData}
-                          innerRadius={60}
-                          outerRadius={80}
-                          paddingAngle={2}
-                          dataKey="value"
-                          label={({name, percent}) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                          labelLine={false}
-                        >
-                          {owedToYouChartData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={GREEN_COLORS[index % GREEN_COLORS.length]} />
-                          ))}
-                        </Pie>
-                        <Tooltip formatter={(value) => formatCurrency(value as number)} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  ) : (
-                    <div className="h-full flex items-center justify-center text-[#999999]">
-                      No debt data to display
-                    </div>
-                  )}
-                </div>
+                {renderDebtDonut(
+                  owedToYouChartData,
+                  totalOwedToYou,
+                  GREEN_COLORS,
+                  "Receivable"
+                )}
               </div>
               
               <div className="mt-2 flex items-center justify-between text-[#CCCCCC]">
@@ -641,64 +724,35 @@ const DebtPage = ({ userId }: DebtPageProps) => {
             </CardContent>
           </Card>
 
-          <Card className="bg-[#1E1E1E] border-[#2D2D2D]">
+          <Card className="bg-[#1E1E1E] border-[#2D2D2D] min-w-0">
             <CardHeader>
-              <CardTitle className="text-white text-xl font-semibold">Debt Breakdown</CardTitle>
+              <CardTitle className="text-white text-xl font-semibold">
+                Debt Breakdown
+              </CardTitle>
+          
               <CardDescription className="text-[#CCCCCC]">
-                {activeTab === "you-owe" 
-                  ? "Categorization of my debts" 
+                {activeTab === "you-owe"
+                  ? "Categorization of my debts"
                   : "Breakdown of money owed to me"}
               </CardDescription>
             </CardHeader>
+          
             <CardContent>
               <div className="flex flex-col">
-                <div className="h-60">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={activeTab === "you-owe" ? youOweChartData : owedToYouChartData}
-                        cx="50%"
-                        cy="50%"
-                        outerRadius={80}
-                        fill="#8884d8"
-                        dataKey="value"
-                        label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                      >
-                        {(activeTab === "you-owe" ? youOweChartData : owedToYouChartData).map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip 
-                        formatter={(value) => formatCurrency(value as number)}
-                        contentStyle={{ 
-                          backgroundColor: '#2D2D2D', 
-                          border: '1px solid #444', 
-                          borderRadius: '4px',
-                          color: '#F5F5F5'
-                        }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-
-                <div className="mt-4 space-y-1">
-                  {(activeTab === "you-owe" ? youOweChartData : owedToYouChartData).map((item, index) => (
-                    <div key={index} className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <div 
-                          className="w-3 h-3 rounded-full mr-2" 
-                          style={{ backgroundColor: COLORS[index % COLORS.length] }}
-                        ></div>
-                        <span className="text-sm text-[#CCCCCC]">{item.name}</span>
-                      </div>
-                      <span className="text-sm font-mono text-white">
-                        {formatCurrency(item.value)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                <Button 
+                {renderDebtDonut(
+                  activeTab === "you-owe"
+                    ? youOweChartData
+                    : owedToYouChartData,
+                  activeTab === "you-owe"
+                    ? totalYouOwe
+                    : totalOwedToYou,
+                  COLORS,
+                  activeTab === "you-owe"
+                    ? "Outstanding"
+                    : "Receivable"
+                )}
+          
+                <Button
                   className="w-full mt-6 bg-[#2D2D2D] hover:bg-[#3D3D3D] text-[#CCCCCC]"
                   onClick={() => setShowAddForm(true)}
                 >
