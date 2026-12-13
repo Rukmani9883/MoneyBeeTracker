@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useReducedMotion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -29,6 +30,7 @@ interface ExpenseData {
 
 const ExpenseChart = ({ userId, month, year }: ExpenseChartProps) => {
   const [chartData, setChartData] = useState<ExpenseData[]>([]);
+  const prefersReducedMotion = useReducedMotion();
   
   // Get regular expenses and paid bills by category
   const { data: expenses, isLoading } = useQuery({
@@ -156,6 +158,10 @@ const ExpenseChart = ({ userId, month, year }: ExpenseChartProps) => {
                 fill="#F44336"
                 barSize={40}
                 radius={[4, 4, 0, 0]}
+                isAnimationActive={!prefersReducedMotion}
+                animationBegin={0}
+                animationDuration={800}
+                animationEasing="ease-out"
               />
               <Line 
                 type="monotone" 
@@ -164,6 +170,10 @@ const ExpenseChart = ({ userId, month, year }: ExpenseChartProps) => {
                 stroke="#FFD700" 
                 dot={{ stroke: '#FFD700', strokeWidth: 2, r: 4, fill: '#121212' }}
                 strokeWidth={2}
+                isAnimationActive={!prefersReducedMotion}
+                animationBegin={200}
+                animationDuration={800}
+                animationEasing="ease-out"
               />
             </ComposedChart>
           </ResponsiveContainer>
