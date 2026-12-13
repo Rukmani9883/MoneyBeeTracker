@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,6 +45,7 @@ interface IncomePageProps {
 }
 
 const IncomePage = ({ userId }: IncomePageProps) => {
+  const prefersReducedMotion = useReducedMotion();
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingIncome, setEditingIncome] = useState<Income | null>(null);
   const [deletingIncomeId, setDeletingIncomeId] = useState<number | null>(null);
@@ -365,60 +367,75 @@ const IncomePage = ({ userId }: IncomePageProps) => {
                       <div className="h-8 bg-[#2D2D2D] rounded w-full mb-4"></div>
                     </div>
                   ) : incomes && incomes.length > 0 ? (
-                    <div className="space-y-4">
-                      <div className="hidden md:flex justify-between items-center">
-                        <h3 className="text-lg text-white">Monthly Income Breakdown</h3>
-                        <Button 
-                          className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200]"
-                          onClick={() => setShowAddForm(true)}
-                        >
-                          <Plus className="h-4 w-4 mr-2" />
-                          Add Income
-                        </Button>
-                      </div>
-                      
+                    <>
                       {renderMobileIncomeCards(incomes, false, true)}
-                      
-                      <div className="hidden md:grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                        {incomes.map((income) => (
-                          <div key={income.id} className="bg-[#2D2D2D] rounded-lg p-4 hover:shadow-md transition-shadow">
-                            <div className="flex justify-between items-start mb-2">
-                              <div>
-                                <h4 className="font-medium text-white">{income.name}</h4>
-                                <p className="text-[#CCCCCC] text-sm">{income.category}</p>
-                              </div>
-                              <div className="text-right">
-                                <p className="font-mono text-[#4CAF50] text-lg">₹{income.amount.toLocaleString()}</p>
-                                <p className="text-[#999999] text-xs">{formatDateRelative(income.date)}</p>
-                              </div>
-                            </div>
-                            {income.notes && (
-                              <p className="text-[#CCCCCC] text-sm mt-2 bg-[#222] p-2 rounded">{income.notes}</p>
-                            )}
-                            <div className="flex justify-end mt-3 space-x-2">
-                              <Button 
-                                variant="ghost" 
-                                size="sm"
-                                className="h-8 text-[#CCCCCC] hover:text-white hover:bg-[#3D3D3D]"
-                                onClick={() => setEditingIncome(income)}
+                    
+                      <div className="hidden md:block rounded-md border border-[#2D2D2D]">
+                        <Table>
+                          <TableHeader className="bg-[#2D2D2D]">
+                            <TableRow>
+                              <TableHead className="text-[#CCCCCC]">Name</TableHead>
+                              <TableHead className="text-[#CCCCCC]">Category</TableHead>
+                              <TableHead className="text-[#CCCCCC]">Date</TableHead>
+                              <TableHead className="text-right text-[#CCCCCC]">Amount</TableHead>
+                              <TableHead className="text-right text-[#CCCCCC]">Actions</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                    
+                          <TableBody>
+                            {incomes.map((income) => (
+                              <TableRow
+                                key={income.id}
+                                className="border-b border-[#2D2D2D]"
                               >
-                                <Pencil className="h-3.5 w-3.5 mr-1" />
-                                Edit
-                              </Button>
-                              <Button 
-                                variant="ghost" 
-                                size="sm"
-                                className="h-8 text-[#CCCCCC] hover:text-[#F44336] hover:bg-[#3D3D3D]"
-                                onClick={() => setDeletingIncomeId(income.id)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5 mr-1" />
-                                Delete
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
+                                <TableCell className="font-medium text-white">
+                                  {income.name}
+                                  {income.notes && (
+                                    <p className="text-xs text-[#999999] mt-1 break-words">
+                                      {income.notes}
+                                    </p>
+                                  )}
+                                </TableCell>
+                    
+                                <TableCell className="text-[#CCCCCC]">
+                                  {income.category}
+                                </TableCell>
+                    
+                                <TableCell className="text-[#CCCCCC]">
+                                  {formatDateRelative(income.date)}
+                                </TableCell>
+                    
+                                <TableCell className="text-right font-mono text-[#4CAF50]">
+                                  {formatCurrency(income.amount)}
+                                </TableCell>
+                    
+                                <TableCell className="text-right">
+                                  <div className="flex items-center justify-end space-x-2">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-[#CCCCCC] hover:text-white hover:bg-[#2D2D2D]"
+                                      onClick={() => setEditingIncome(income)}
+                                    >
+                                      <Pencil className="h-4 w-4" />
+                                    </Button>
+                    
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 text-[#CCCCCC] hover:text-[#F44336] hover:bg-[#2D2D2D]"
+                                      onClick={() => setDeletingIncomeId(income.id)}
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
                       </div>
-                    </div>
+                    </>
                   ) : (
                     <div className="text-center py-10 text-[#CCCCCC]">
                       <p className="text-lg mb-2">No income records for this month</p>
@@ -534,6 +551,10 @@ const IncomePage = ({ userId }: IncomePageProps) => {
                           outerRadius={80}
                           paddingAngle={5}
                           dataKey="value"
+                          isAnimationActive={!prefersReducedMotion}
+                          animationBegin={0}
+                          animationDuration={800}
+                          animationEasing="ease-out"
                           label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
                           labelLine={false}
                         >
