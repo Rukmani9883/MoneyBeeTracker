@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -25,7 +26,6 @@ import {
   Pie,
   Cell,
   ResponsiveContainer,
-  Legend,
   Tooltip,
 } from "recharts";
 import {
@@ -44,6 +44,7 @@ interface VaultPageProps {
 }
 
 const VaultPage = ({ userId }: VaultPageProps) => {
+    const prefersReducedMotion = useReducedMotion();
   const [isAddingGoal, setIsAddingGoal] = useState(false);
   const [isAddingFunds, setIsAddingFunds] = useState(false);
   const [isWithdrawingFunds, setIsWithdrawingFunds] = useState(false);
@@ -340,75 +341,135 @@ const VaultPage = ({ userId }: VaultPageProps) => {
             </CardContent>
           </Card>
 
-          <Card className="bg-[#1E1E1E] border-[#2D2D2D]">
+          <Card className="bg-[#1E1E1E] border-[#2D2D2D] min-w-0">
             <CardHeader>
-              <CardTitle className="text-white text-xl font-semibold">Vault Summary</CardTitle>
+              <CardTitle className="text-white text-xl font-semibold">
+                Vault Summary
+              </CardTitle>
               <CardDescription className="text-[#CCCCCC]">
                 Overview of your savings goals
               </CardDescription>
             </CardHeader>
+          
             <CardContent>
-              <div className="text-center mb-4">
-                <h3 className="text-[#CCCCCC] text-sm">Total in Vault</h3>
-                <p className="text-3xl font-mono font-medium text-white">{formatCurrency(totalVaultAmount)}</p>
-              </div>
-
-              {pieChartData.length > 0 ? (
-                <div className="h-60">
+              <div className="h-64 relative">
+                {totalVaultAmount > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
                         data={pieChartData}
                         cx="50%"
                         cy="50%"
-                        innerRadius={50}
-                        outerRadius={80}
-                        paddingAngle={5}
+                        innerRadius="58%"
+                        outerRadius="82%"
                         dataKey="value"
+                        nameKey="name"
+                        startAngle={90}
+                        endAngle={-270}
+                        paddingAngle={
+                          pieChartData.filter(goal => goal.value > 0).length > 1
+                            ? 3
+                            : 0
+                        }
+                        stroke="none"
+                        cornerRadius={5}
+                        isAnimationActive={!prefersReducedMotion}
                       >
                         {pieChartData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                          <Cell
+                            key={`cell-${index}`}
+                            fill={COLORS[index % COLORS.length]}
+                          />
                         ))}
                       </Pie>
-                      <Tooltip 
-                        formatter={(value) => formatCurrency(value as number)}
-                        contentStyle={{ 
-                          backgroundColor: '#2D2D2D', 
-                          border: '1px solid #444', 
-                          borderRadius: '4px',
-                          color: '#F5F5F5'
+          
+                      <Tooltip
+                        formatter={(value) => {
+                          const amount = Number(value);
+                          const percentage = totalVaultAmount > 0
+                            ? ((amount / totalVaultAmount) * 100).toFixed(1)
+                            : "0";
+          
+                          return `${formatCurrency(amount)} (${percentage}%)`;
                         }}
+                        contentStyle={{
+                          backgroundColor: "#2D2D2D",
+                          border: "1px solid #444",
+                          borderRadius: "8px",
+                          color: "#F5F5F5"
+                        }}
+                        itemStyle={{ color: "#FFFFFF" }}
                       />
                     </PieChart>
                   </ResponsiveContainer>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={[{ name: "Empty", value: 1 }]}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius="58%"
+                        outerRadius="82%"
+                        dataKey="value"
+                        fill="#2D2D2D"
+                        stroke="none"
+                        isAnimationActive={false}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                )}
+          
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span className="text-[#CCCCCC] text-xs">
+                    Total in Vault
+                  </span>
+          
+                  <span className="text-white text-lg font-mono font-semibold">
+                    {formatCurrency(totalVaultAmount)}
+                  </span>
+          
+                  <span className="text-[#999999] text-xs mt-1">
+                    {pieChartData.length} {pieChartData.length === 1 ? "savings goal" : "savings goals"}
+                  </span>
                 </div>
-              ) : (
-                <div className="h-60 flex items-center justify-center text-[#CCCCCC]">
-                  <div className="text-center">
-                    <PiggyBank className="h-10 w-10 mx-auto mb-2 text-[#2D2D2D]" />
-                    <p>No goals data to display</p>
-                  </div>
-                </div>
-              )}
-
-              <div className="mt-4 space-y-1">
+              </div>
+          
+              <div className="mt-4 space-y-3">
                 {pieChartData.map((goal, index) => (
-                  <div key={index} className="flex items-center justify-between">
-                    <div className="flex items-center">
-                      <div 
-                        className="w-3 h-3 rounded-full mr-2" 
-                        style={{ backgroundColor: COLORS[index % COLORS.length] }}
-                      ></div>
-                      <span className="text-sm text-[#CCCCCC]">{goal.name}</span>
+                  <div
+                    key={index}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div
+                        className="w-3 h-3 rounded-full shrink-0"
+                        style={{
+                          backgroundColor: COLORS[index % COLORS.length]
+                        }}
+                      />
+          
+                      <div className="min-w-0">
+                        <p className="text-sm text-[#CCCCCC] break-words">
+                          {goal.name}
+                        </p>
+          
+                        <p className="text-xs text-[#999999]">
+                          {totalVaultAmount > 0
+                            ? ((goal.value / totalVaultAmount) * 100).toFixed(1)
+                            : "0"}%
+                        </p>
+                      </div>
                     </div>
-                    <span className="text-sm font-mono text-white">
+          
+                    <span className="text-sm font-mono text-white text-right max-w-[50%] break-all">
                       {formatCurrency(goal.value)}
                     </span>
                   </div>
                 ))}
               </div>
-
-              <Button 
+          
+              <Button
                 className="w-full mt-6 bg-[#2D2D2D] hover:bg-[#3D3D3D] text-[#CCCCCC]"
                 onClick={() => setIsAddingGoal(true)}
               >
