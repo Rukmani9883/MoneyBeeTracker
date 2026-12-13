@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-
+import { useEffect, useRef, useState } from "react";
 interface SummaryCardProps {
   title: string;
   amount: number;
@@ -10,12 +10,45 @@ interface SummaryCardProps {
 }
 
 const SummaryCard = ({ title, amount, subtitle, icon, iconColor, linkTo }: SummaryCardProps) => {
-  const formattedAmount = new Intl.NumberFormat('en-IN', { 
-    style: 'currency', 
+  const [displayAmount, setDisplayAmount] = useState(0);
+  const currentAmount = useRef(0);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      currentAmount.current = amount;
+      setDisplayAmount(amount);
+      return;
+    }
+
+    const from = currentAmount.current;
+    const start = performance.now();
+    const duration = 800;
+    let frameId: number;
+
+    const animate = (now: number) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const value = from + (amount - from) * eased;
+
+      currentAmount.current = value;
+      setDisplayAmount(value);
+
+      if (progress < 1) {
+        frameId = requestAnimationFrame(animate);
+      }
+    };
+
+    frameId = requestAnimationFrame(animate);
+
+    return () => cancelAnimationFrame(frameId);
+  }, [amount]);
+
+  const formattedAmount = new Intl.NumberFormat('en-IN', {
+    style: 'currency',
     currency: 'INR',
     minimumFractionDigits: 0,
     maximumFractionDigits: 0
-  }).format(amount);
+  }).format(displayAmount);
 
   const content = (
     <>
