@@ -586,7 +586,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
           
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="fund-amount">Amount ($)</Label>
+              <Label htmlFor="fund-amount">Amount (₹)</Label>
               <Input
                 id="fund-amount"
                 type="number"
@@ -665,7 +665,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
           
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="withdraw-amount">Amount ($)</Label>
+              <Label htmlFor="withdraw-amount">Amount (₹)</Label>
               <Input
                 id="withdraw-amount"
                 type="number"
