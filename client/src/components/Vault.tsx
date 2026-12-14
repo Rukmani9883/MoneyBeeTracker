@@ -18,7 +18,7 @@ interface VaultProps {
 }
 
 const Vault = ({ userId, monthlySavings = 0 }: VaultProps) => {
-  const { toast } = useToast();
+  const [showGoalForm, setShowGoalForm] = useState(false);
   const queryClient = useQueryClient();
   
   const { data: goals, isLoading } = useQuery<VaultGoal[]>({
@@ -55,10 +55,6 @@ const Vault = ({ userId, monthlySavings = 0 }: VaultProps) => {
       window.removeEventListener('financial-data-changed', handleFinancialDataChanged);
     };
   }, [refreshGoals]);
-  
-  // Get the current date for the allocation
-  const currentMonth = new Date().toLocaleString('default', { month: 'long' });
-  const currentYear = new Date().getFullYear();
 
   if (isLoading) {
     return (
