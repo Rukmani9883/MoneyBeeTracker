@@ -4,6 +4,7 @@ import {
   expenses, Expense, InsertExpense,
   savings, Saving, InsertSaving,
   vaultGoals, VaultGoal, InsertVaultGoal,
+  vaultTransactions, VaultTransaction,
   debts, Debt, InsertDebt,
   bills, Bill, InsertBill,
   transactions, Transaction, InsertTransaction
@@ -49,9 +50,21 @@ export interface IStorage {
   getVaultGoalById(id: number): Promise<VaultGoal | undefined>;
   createVaultGoal(goal: InsertVaultGoal): Promise<VaultGoal>;
   updateVaultGoal(id: number, goal: Partial<InsertVaultGoal>): Promise<VaultGoal | undefined>;
-  deleteVaultGoal(id: number): Promise<boolean>;
-  addFundsToGoal(id: number, amount: number): Promise<VaultGoal | undefined>;
-  withdrawFundsFromGoal(id: number, amount: number): Promise<VaultGoal | undefined>;
+  deleteVaultGoal(
+    id: number,
+    action?: "return" | "expense"
+  ): Promise<boolean>;
+
+  addFundsToGoal(
+    id: number,
+    amount: number
+  ): Promise<VaultGoal | undefined>;
+
+  withdrawFundsFromGoal(
+    id: number,
+    amount: number,
+    purpose?: string
+  ): Promise<VaultGoal | undefined>;
 
   // Debts
   getDebts(userId: number): Promise<Debt[]>;
@@ -1261,6 +1274,133 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Vault Goals operations
+
+    async getMonthlyVaultTransactions(
+    userId: number,
+    month: number,
+    year: number
+  ): Promise<VaultTransaction[]> {
+    const IST_OFFSET = 330 * 60 * 1000;
+
+    const startDate = new Date(
+      Date.UTC(year, month - 1, 1) - IST_OFFSET
+    );
+
+    const endDate = new Date(
+      Date.UTC(year, month, 1) - IST_OFFSET
+    );
+
+    return db
+      .select()
+      .from(vaultTransactions)
+      .where(
+        and(
+          eq(vaultTransactions.userId, userId),
+          gte(vaultTransactions.date, startDate),
+          lt(vaultTransactions.date, endDate)
+        )
+      )
+      .orderBy(
+        desc(vaultTransactions.date),
+        desc(vaultTransactions.id)
+      );
+  }
+
+  async getAvailableMonthlySavings(
+    userId: number,
+    month: number,
+    year: number,
+    executor: Pick<typeof db, "select"> = db
+  ): Promise<number> {
+    const IST_OFFSET = 330 * 60 * 1000;
+
+    const startDate = new Date(
+      Date.UTC(year, month - 1, 1) - IST_OFFSET
+    );
+
+    const endDate = new Date(
+      Date.UTC(year, month, 1) - IST_OFFSET
+    );
+
+    const monthlyIncomes = await executor
+      .select()
+      .from(incomes)
+      .where(
+        and(
+          eq(incomes.userId, userId),
+          gte(incomes.date, startDate),
+          lt(incomes.date, endDate)
+        )
+      );
+
+    const monthlyExpenses = await executor
+      .select()
+      .from(expenses)
+      .where(
+        and(
+          eq(expenses.userId, userId),
+          gte(expenses.date, startDate),
+          lt(expenses.date, endDate)
+        )
+      );
+
+    const monthlyBills = await executor
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(transactions.type, "bill"),
+          gte(transactions.date, startDate),
+          lt(transactions.date, endDate)
+        )
+      );
+
+    const vaultHistory = await executor
+      .select()
+      .from(vaultTransactions)
+      .where(
+        and(
+          eq(vaultTransactions.userId, userId),
+          gte(vaultTransactions.date, startDate),
+          lt(vaultTransactions.date, endDate)
+        )
+      );
+
+    const totalIncome = monthlyIncomes.reduce(
+      (sum, income) => sum + income.amount, 0
+    );
+
+    const regularExpenses = monthlyExpenses.reduce(
+      (sum, expense) => sum + expense.amount, 0
+    );
+
+    const billPayments = monthlyBills.reduce(
+      (sum, bill) => sum + bill.amount, 0
+    );
+
+    const vaultAdditions = vaultHistory
+      .filter(transaction => transaction.type === "addition")
+      .reduce(
+        (sum, transaction) => sum + transaction.amount, 0
+      );
+
+    const vaultReturns = vaultHistory
+      .filter(transaction => transaction.type === "return")
+      .reduce(
+        (sum, transaction) => sum + transaction.amount, 0
+      );
+
+    return Math.max(
+      0,
+      totalIncome -
+        regularExpenses -
+        billPayments -
+        vaultAdditions +
+        vaultReturns
+    );
+  }
+  
   async getVaultGoals(userId: number): Promise<VaultGoal[]> {
     return db.select().from(vaultGoals).where(eq(vaultGoals.userId, userId));
   }
@@ -1270,51 +1410,294 @@ export class DatabaseStorage implements IStorage {
     return goal;
   }
 
-  async createVaultGoal(insertGoal: InsertVaultGoal): Promise<VaultGoal> {
-    const [goal] = await db.insert(vaultGoals).values(insertGoal).returning();
-    return goal;
+  async createVaultGoal(
+    insertGoal: InsertVaultGoal
+  ): Promise<VaultGoal> {
+    const initialAmount = insertGoal.currentAmount ?? 0;
+
+    if (
+      typeof initialAmount !== "number" ||
+      !Number.isFinite(initialAmount) ||
+      initialAmount < 0
+    ) {
+      throw new Error("Invalid initial amount");
+    }
+
+    return db.transaction(async (tx) => {
+      // Serialize Vault operations for this user
+      const [user] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, insertGoal.userId))
+        .for("update");
+
+      if (!user) {
+        throw new Error("User not found");
+      }
+
+      const now = new Date();
+
+      // Validate initial funding against current IST month
+      if (initialAmount > 0) {
+        const istNow = new Date(
+          now.getTime() + 330 * 60 * 1000
+        );
+
+        const month = istNow.getUTCMonth() + 1;
+        const year = istNow.getUTCFullYear();
+
+        const availableSavings =
+          await this.getAvailableMonthlySavings(
+            insertGoal.userId,
+            month,
+            year,
+            tx
+          );
+
+        if (initialAmount > availableSavings) {
+          throw new Error("Insufficient Monthly Savings");
+        }
+      }
+
+      // Create the Vault goal
+      const [goal] = await tx
+        .insert(vaultGoals)
+        .values({
+          ...insertGoal,
+          currentAmount: initialAmount
+        })
+        .returning();
+
+      // Record initial funding as a Vault contribution
+      if (initialAmount > 0) {
+        await tx.insert(vaultTransactions).values({
+          userId: goal.userId,
+          goalId: goal.id,
+          goalName: goal.name,
+          type: "addition",
+          amount: initialAmount,
+          purpose: "Initial goal funding",
+          date: now
+        });
+      }
+
+      return goal;
+    });
   }
 
-  async updateVaultGoal(id: number, goalUpdate: Partial<InsertVaultGoal>): Promise<VaultGoal | undefined> {
+  async updateVaultGoal(
+    id: number,
+    goalUpdate: Partial<InsertVaultGoal>
+  ): Promise<VaultGoal | undefined> {
+    // Allow only editable goal details
+    const {
+      name,
+      targetAmount,
+      deadline,
+      notes
+    } = goalUpdate;
+
     const [updatedGoal] = await db
       .update(vaultGoals)
-      .set(goalUpdate)
+      .set({
+        name,
+        targetAmount,
+        deadline,
+        notes
+      })
       .where(eq(vaultGoals.id, id))
       .returning();
+
     return updatedGoal;
   }
 
-  async deleteVaultGoal(id: number): Promise<boolean> {
-    const [deletedGoal] = await db
-      .delete(vaultGoals)
-      .where(eq(vaultGoals.id, id))
-      .returning();
-    return !!deletedGoal;
-  }
+  async deleteVaultGoal(
+    id: number,
+    action?: "return" | "expense"
+  ): Promise<boolean> {
+    const existingGoal = await this.getVaultGoalById(id);
 
-  async addFundsToGoal(id: number, amount: number): Promise<VaultGoal | undefined> {
-    const goal = await this.getVaultGoalById(id);
-    if (!goal) return undefined;
-    
-    const updatedGoal = await this.updateVaultGoal(id, {
-      currentAmount: (goal.currentAmount || 0) + amount,
+    if (!existingGoal) return false;
+
+    return db.transaction(async (tx) => {
+      await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, existingGoal.userId))
+        .for("update");
+
+      const [goal] = await tx
+        .select()
+        .from(vaultGoals)
+        .where(eq(vaultGoals.id, id))
+        .for("update");
+
+      if (!goal) return false;
+
+      const remainingAmount = goal.currentAmount || 0;
+
+      if (remainingAmount > 0) {
+        if (action !== "return" && action !== "expense") {
+          throw new Error(
+            "Choose how to handle the remaining Vault funds"
+          );
+        }
+
+        // Preserve the financial history before deleting
+        await tx.insert(vaultTransactions).values({
+          userId: goal.userId,
+          goalId: goal.id,
+          goalName: goal.name,
+          type: action === "return"
+            ? "return"
+            : "deletion_expense",
+          amount: remainingAmount,
+          purpose: action === "return"
+            ? "Returned to Monthly Savings"
+            : "Remaining funds recorded as an expense",
+          date: new Date()
+        });
+      }
+
+      const [deletedGoal] = await tx
+        .delete(vaultGoals)
+        .where(eq(vaultGoals.id, id))
+        .returning();
+
+      return !!deletedGoal;
     });
-    
-    return updatedGoal;
+  }
+  
+  async addFundsToGoal(
+    id: number,
+    amount: number
+  ): Promise<VaultGoal | undefined> {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new Error("Invalid amount");
+    }
+
+    const existingGoal = await this.getVaultGoalById(id);
+
+    if (!existingGoal) return undefined;
+
+    return db.transaction(async (tx) => {
+      // Lock the user to serialize Vault balance operations
+      await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, existingGoal.userId))
+        .for("update");
+
+      // Lock the selected Vault goal
+      const [goal] = await tx
+        .select()
+        .from(vaultGoals)
+        .where(eq(vaultGoals.id, id))
+        .for("update");
+
+      if (!goal) return undefined;
+
+      // Determine the current month and year in IST
+      const now = new Date();
+      const istNow = new Date(
+        now.getTime() + 330 * 60 * 1000
+      );
+
+      const month = istNow.getUTCMonth() + 1;
+      const year = istNow.getUTCFullYear();
+
+      const availableSavings =
+        await this.getAvailableMonthlySavings(
+          goal.userId,
+          month,
+          year,
+          tx
+        );
+
+      if (amount > availableSavings) {
+        throw new Error("Insufficient Monthly Savings");
+      }
+
+      // Update Vault balance
+      const [updatedGoal] = await tx
+        .update(vaultGoals)
+        .set({
+          currentAmount: (goal.currentAmount || 0) + amount
+        })
+        .where(eq(vaultGoals.id, id))
+        .returning();
+
+      // Record the contribution
+      await tx.insert(vaultTransactions).values({
+        userId: goal.userId,
+        goalId: goal.id,
+        goalName: goal.name,
+        type: "addition",
+        amount,
+        purpose: null,
+        date: now
+      });
+
+      return updatedGoal;
+    });
   }
 
-  async withdrawFundsFromGoal(id: number, amount: number): Promise<VaultGoal | undefined> {
-    const goal = await this.getVaultGoalById(id);
-    if (!goal) return undefined;
-    
-    const currentAmount = goal.currentAmount || 0;
-    if (currentAmount < amount) return undefined;
-    
-    const updatedGoal = await this.updateVaultGoal(id, {
-      currentAmount: currentAmount - amount,
+  async withdrawFundsFromGoal(
+    id: number,
+    amount: number,
+    purpose?: string
+  ): Promise<VaultGoal | undefined> {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new Error("Invalid amount");
+    }
+
+    const existingGoal = await this.getVaultGoalById(id);
+
+    if (!existingGoal) return undefined;
+
+    return db.transaction(async (tx) => {
+      await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, existingGoal.userId))
+        .for("update");
+
+      const [goal] = await tx
+        .select()
+        .from(vaultGoals)
+        .where(eq(vaultGoals.id, id))
+        .for("update");
+
+      if (!goal) return undefined;
+
+      const currentAmount = goal.currentAmount || 0;
+
+      if (amount > currentAmount) {
+        throw new Error("Insufficient Vault funds");
+      }
+
+      // Reduce the Vault balance
+      const [updatedGoal] = await tx
+        .update(vaultGoals)
+        .set({
+          currentAmount: currentAmount - amount
+        })
+        .where(eq(vaultGoals.id, id))
+        .returning();
+
+      // Record the Vault-funded expense
+      await tx.insert(vaultTransactions).values({
+        userId: goal.userId,
+        goalId: goal.id,
+        goalName: goal.name,
+        type: "withdrawal",
+        amount,
+        purpose: purpose?.trim() || null,
+        date: new Date()
+      });
+
+      return updatedGoal;
     });
-    
-    return updatedGoal;
   }
 
   // Debts operations
@@ -1730,8 +2113,15 @@ export class DatabaseStorage implements IStorage {
       // Starting with transactions first to avoid foreign key issues
       await db.transaction(async (tx) => {
         // Delete in specific order to prevent constraint issues
+        console.log(`Deleting Vault transactions for user ${userId}`);
+        await tx
+          .delete(vaultTransactions)
+          .where(eq(vaultTransactions.userId, userId));
+
         console.log(`Deleting transactions for user ${userId}`);
-        await tx.delete(transactions).where(eq(transactions.userId, userId));
+        await tx
+          .delete(transactions)
+          .where(eq(transactions.userId, userId));
         
         console.log(`Deleting incomes for user ${userId}`);
         await tx.delete(incomes).where(eq(incomes.userId, userId));
