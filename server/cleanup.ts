@@ -5,6 +5,7 @@ import {
   expenses,
   savings,
   vaultGoals,
+  vaultTransactions,
   debts,
   bills,
   transactions,
@@ -97,6 +98,10 @@ async function cleanupExpiredAccounts() {
       );
 
       // Delete all associated financial records.
+      await tx.delete(vaultTransactions).where(
+        inArray(vaultTransactions.userId, ids)
+      );
+
       await tx.delete(transactions).where(
         inArray(transactions.userId, ids)
       );
