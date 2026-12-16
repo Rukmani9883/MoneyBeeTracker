@@ -137,6 +137,21 @@ export const insertVaultGoalSchema = createInsertSchema(vaultGoals)
     deadline: z.string().optional().transform(str => str ? new Date(str) : undefined),
   });
 
+// Vault Transaction History Schema
+export const vaultTransactions = pgTable("vault_transactions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  goalId: integer("goal_id"),
+  goalName: text("goal_name").notNull(),
+  type: text("type").notNull(),
+  amount: doublePrecision("amount").notNull(),
+  purpose: text("purpose"),
+  date: timestamp("date").defaultNow().notNull(),
+}, (table) => [
+  index("vault_transactions_user_date_idx")
+    .on(table.userId, table.date),
+]);
+
 // Debt Schema
 export const debts = pgTable("debts", {
   id: serial("id").primaryKey(),
@@ -246,6 +261,9 @@ export type InsertSaving = z.infer<typeof insertSavingsSchema>;
 
 export type VaultGoal = typeof vaultGoals.$inferSelect;
 export type InsertVaultGoal = z.infer<typeof insertVaultGoalSchema>;
+
+export type VaultTransaction = typeof vaultTransactions.$inferSelect;
+export type InsertVaultTransaction = typeof vaultTransactions.$inferInsert;
 
 // Debt types removed
 
