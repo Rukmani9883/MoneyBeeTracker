@@ -6,6 +6,7 @@ import {
   expenses,
   savings,
   vaultGoals,
+  vaultTransactions,
   debts,
   bills,
   transactions,
@@ -24,7 +25,10 @@ function getDemoCurrentDate() {
 function adjustDemoDate(value: Date | string | null) {
   if (!value) return value;
 
-  const originalDate = new Date(value);
+  const originalDate = new Date(
+    new Date(value).getTime() + 330 * 60 * 1000
+  );
+
   const now = getDemoCurrentDate();
 
   const lastDay = new Date(
@@ -42,8 +46,9 @@ function adjustDemoDate(value: Date | string | null) {
       Math.min(originalDate.getUTCDate(), lastDay),
       originalDate.getUTCHours(),
       originalDate.getUTCMinutes(),
-      originalDate.getUTCSeconds()
-    )
+      originalDate.getUTCSeconds(),
+      originalDate.getUTCMilliseconds()
+    ) - 330 * 60 * 1000
   );
 }
 
@@ -156,7 +161,7 @@ export async function createTemporaryDemoUser(masterUserId: number) {
     const expenseIds = await copyRecords(expenses);
 
     await copyRecords(savings);
-    await copyRecords(vaultGoals);
+    const vaultGoalIds = await copyRecords(vaultGoals);
 
     const debtIds = await copyRecords(debts);
     const billIds = await copyRecords(bills);
@@ -220,6 +225,30 @@ export async function createTemporaryDemoUser(masterUserId: number) {
       });
     }
 
+    // Copy Vault transaction history from the permanent Demo account
+    const sourceVaultTransactions = await tx
+      .select()
+      .from(vaultTransactions)
+      .where(eq(vaultTransactions.userId, masterUserId));
+
+    for (const record of sourceVaultTransactions) {
+      const {
+        id,
+        userId,
+        goalId,
+        ...data
+      } = record;
+
+      await tx.insert(vaultTransactions).values({
+        ...data,
+        userId: temporaryUser.id,
+        goalId: goalId == null
+          ? null
+          : vaultGoalIds.get(goalId) ?? null,
+        date: adjustDemoDate(record.date) as Date,
+      });
+    }
+
     return temporaryUser;
   });
 }
@@ -255,6 +284,9 @@ export async function deleteTemporaryDemoUser(userId: number) {
     );
 
     // Delete all temporary financial records.
+    await tx.delete(vaultTransactions)
+      .where(eq(vaultTransactions.userId, userId));
+
     await tx.delete(transactions)
       .where(eq(transactions.userId, userId));
 
