@@ -17,7 +17,7 @@ import session from 'express-session';
 import connectPgSimple from 'connect-pg-simple';
 import { pool, db } from './db';
 import { sql, and, eq, gt } from 'drizzle-orm';
-import { users } from "@shared/schema";
+import { users, vaultTransactions } from "@shared/schema";
 
 // Extend Express Request type to include our session data
 declare module 'express-session' {
@@ -166,7 +166,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // This guard is registered before every financial route.
   const financialResources = new Set([
     'incomes', 'expenses', 'savings', 'vault-goals', 'debts', 'bills',
-    'transactions', 'dashboard', 'demo-data', 'auto-allocate-savings', 'reset-data'
+    'transactions', 'dashboard', 'demo-data',
+    'reset-data', 'vault-transactions'
   ]);
   const recordLoaders: Record<string, (id: number) => Promise<{ userId: number } | undefined>> = {
     incomes: (id) => storage.getIncomeById(id),
@@ -638,9 +639,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const regularExpenses = hasPeriod
         ? await storage.getMonthlyExpenses(userId, month, year)
         : await storage.getExpenses(userId);
-  
+
+      // Retrieve Vault transaction history
+      const vaultHistory = hasPeriod
+        ? await storage.getMonthlyVaultTransactions(
+            userId, month, year
+          )
+        : await db
+            .select()
+            .from(vaultTransactions)
+            .where(eq(vaultTransactions.userId, userId));
+
+      // Convert Vault-funded expenses into expense records
+      const vaultExpenses = vaultHistory
+        .filter(transaction =>
+          transaction.type === "withdrawal" ||
+          transaction.type === "deletion_expense"
+        )
+        .map(transaction => ({
+          id: -(transaction.id * 2 + 1),
+          userId: transaction.userId,
+          name: transaction.purpose?.trim() ||
+            `Vault: ${transaction.goalName}`,
+          amount: transaction.amount,
+          category: "Vault",
+          date: transaction.date,
+          recurring: false,
+          frequency: null,
+          notes: `Funded from Vault goal: ${transaction.goalName}`,
+          isBillPayment: false,
+          isVaultExpense: true
+        }));
+
       if (req.query.includeBillPayments !== "true") {
-        return res.status(200).json(regularExpenses);
+        const combinedExpenses = [
+          ...regularExpenses.map(expense => ({
+            ...expense,
+            isBillPayment: false,
+            isVaultExpense: false
+          })),
+          ...vaultExpenses
+        ];
+
+        combinedExpenses.sort((a, b) =>
+          new Date(b.date).getTime() -
+          new Date(a.date).getTime() ||
+          b.id - a.id
+        );
+
+        return res.status(200).json(combinedExpenses);
       }
   
       const monthlyTransactions = hasPeriod
@@ -650,7 +697,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const billExpenses = monthlyTransactions
         .filter(transaction => transaction.type === "bill")
         .map(transaction => ({
-          id: -transaction.id,
+          id: -(transaction.id * 2),
           userId: transaction.userId,
           name: transaction.description,
           amount: transaction.amount,
@@ -659,15 +706,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
           recurring: false,
           frequency: null,
           notes: "Paid through Bill Reminder",
-          isBillPayment: true
+          isBillPayment: true,
+          isVaultExpense: false
         }));
   
       const combinedExpenses = [
         ...regularExpenses.map(expense => ({
           ...expense,
-          isBillPayment: false
+          isBillPayment: false,
+          isVaultExpense: false
         })),
-        ...billExpenses
+        ...billExpenses,
+        ...vaultExpenses
       ];
   
       combinedExpenses.sort((a, b) => {
@@ -702,19 +752,105 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get(`${api}/expenses/monthly`, async (req: Request, res: Response) => {
     try {
       const userId = req.session.userId!;
-      const month = parseInt(req.query.month as string);
-      const year = parseInt(req.query.year as string);
-      
-      if (isNaN(userId) || isNaN(month) || isNaN(year)) {
-        return res.status(400).json({ message: "Invalid parameters" });
+      const month = Number(req.query.month);
+      const year = Number(req.query.year);
+
+      if (
+        !Number.isInteger(month) ||
+        month < 1 ||
+        month > 12 ||
+        !Number.isInteger(year) ||
+        year < 1900 ||
+        year > 9999
+      ) {
+        return res.status(400).json({
+          message: "Invalid month or year"
+        });
       }
-      
-      const expenses = await storage.getMonthlyExpenses(userId, month, year);
-      const total = await storage.getTotalExpenses(userId, month, year);
-      
+
+      // Get regular monthly expenses
+      const regularExpenses = await storage.getMonthlyExpenses(
+        userId, month, year
+      );
+
+      // Get monthly bill payments
+      const monthlyTransactions = await storage.getMonthlyTransactions(
+        userId, month, year
+      );
+
+      const billExpenses = monthlyTransactions
+        .filter(transaction => transaction.type === "bill")
+        .map(transaction => ({
+          id: -(transaction.id * 2),
+          userId: transaction.userId,
+          name: transaction.description,
+          amount: transaction.amount,
+          category: transaction.category || "Bills",
+          date: transaction.date,
+          recurring: false,
+          frequency: null,
+          notes: "Paid through Bill Reminder",
+          isBillPayment: true,
+          isVaultExpense: false
+        }));
+
+      // Get monthly Vault-funded expenses
+      const vaultHistory = await storage.getMonthlyVaultTransactions(
+        userId, month, year
+      );
+
+      const vaultExpenses = vaultHistory
+        .filter(transaction =>
+          transaction.type === "withdrawal" ||
+          transaction.type === "deletion_expense"
+        )
+        .map(transaction => ({
+          id: -(transaction.id * 2 + 1),
+          userId: transaction.userId,
+          name: transaction.purpose?.trim() ||
+            `Vault: ${transaction.goalName}`,
+          amount: transaction.amount,
+          category: "Vault",
+          date: transaction.date,
+          recurring: false,
+          frequency: null,
+          notes: `Funded from Vault goal: ${transaction.goalName}`,
+          isBillPayment: false,
+          isVaultExpense: true
+        }));
+
+      // Combine all expense sources
+      const expenses = [
+        ...regularExpenses.map(expense => ({
+          ...expense,
+          isBillPayment: false,
+          isVaultExpense: false
+        })),
+        ...billExpenses,
+        ...vaultExpenses
+      ];
+
+      // Sort newest expenses first
+      expenses.sort((a, b) =>
+        new Date(b.date).getTime() -
+        new Date(a.date).getTime() ||
+        b.id - a.id
+      );
+
+      // Calculate combined monthly expense total
+      const total = expenses.reduce(
+        (sum, expense) => sum + expense.amount,
+        0
+      );
+
       res.status(200).json({ expenses, total });
+
     } catch (error) {
-      res.status(400).json({ message: error.message });
+      console.error("Error fetching monthly expenses:", error);
+
+      res.status(500).json({
+        message: "Failed to fetch monthly expenses"
+      });
     }
   });
 
@@ -871,6 +1007,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+    // Monthly Vault transaction history
+  app.get(`${api}/vault-transactions`, async (req: Request, res: Response) => {
+    try {
+      const userId = req.session.userId!;
+      const month = Number(req.query.month);
+      const year = Number(req.query.year);
+
+      if (
+        !Number.isInteger(month) ||
+        month < 1 ||
+        month > 12 ||
+        !Number.isInteger(year) ||
+        year < 1900 ||
+        year > 9999
+      ) {
+        return res.status(400).json({
+          message: "Invalid month or year"
+        });
+      }
+
+      const history = await storage.getMonthlyVaultTransactions(
+        userId, month, year
+      );
+
+      return res.status(200).json(history);
+
+    } catch (error) {
+      console.error("Failed to fetch Vault history:", error);
+
+      return res.status(500).json({
+        message: "Failed to fetch Vault history"
+      });
+    }
+  });
+
   // Vault Goals routes
   app.get(`${api}/vault-goals`, async (req: Request, res: Response) => {
     try {
@@ -914,23 +1085,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put(`${api}/vault-goals/:id`, async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
-      const { userId: _ignoredUserId, id: _ignoredId, ...goalData } = req.body;
-      const updatedGoal = await storage.updateVaultGoal(id, goalData);
-      
+
+      // Prevent direct modification of ownership,
+      // record identity and Vault balance
+      const {
+        userId: _ignoredUserId,
+        id: _ignoredId,
+        currentAmount: _ignoredCurrentAmount,
+        createdAt: _ignoredCreatedAt,
+        ...goalData
+      } = req.body;
+
+      const updatedGoal = await storage.updateVaultGoal(
+        id, goalData
+      );
+
       if (!updatedGoal) {
-        return res.status(404).json({ message: "Goal not found" });
+        return res.status(404).json({
+          message: "Goal not found"
+        });
       }
-      
-      res.status(200).json(updatedGoal);
+
+      return res.status(200).json(updatedGoal);
+
     } catch (error) {
-      res.status(400).json({ message: error.message });
+      return res.status(400).json({
+        message: error instanceof Error
+          ? error.message
+          : "Failed to update Vault goal"
+      });
     }
   });
 
   app.delete(`${api}/vault-goals/:id`, async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
-      const success = await storage.deleteVaultGoal(id);
+      const { action } = req.body ?? {};
+
+      if (
+        action !== undefined &&
+        action !== "return" &&
+        action !== "expense"
+      ) {
+        return res.status(400).json({
+          message: "Invalid deletion option"
+        });
+      }
+
+      const success = await storage.deleteVaultGoal(
+        id, action
+      );
       
       if (!success) {
         return res.status(404).json({ message: "Goal not found" });
@@ -947,8 +1151,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const id = parseInt(req.params.id);
       const { amount } = req.body;
       
-      if (!amount || isNaN(amount) || amount <= 0) {
-        return res.status(400).json({ message: "Invalid amount" });
+      if (
+        typeof amount !== "number" ||
+        !Number.isFinite(amount) ||
+        amount <= 0
+      ) {
+        return res.status(400).json({
+          message: "Invalid amount"
+        });
       }
       
       const updatedGoal = await storage.addFundsToGoal(id, amount);
@@ -966,178 +1176,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post(`${api}/vault-goals/:id/withdraw-funds`, async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
-      const { amount } = req.body;
-      
-      if (!amount || isNaN(amount) || amount <= 0) {
-        return res.status(400).json({ message: "Invalid amount" });
+      const { amount, purpose } = req.body ?? {};
+
+      if (
+        typeof amount !== "number" ||
+        !Number.isFinite(amount) ||
+        amount <= 0
+      ) {
+        return res.status(400).json({
+          message: "Invalid amount"
+        });
       }
-      
-      const updatedGoal = await storage.withdrawFundsFromGoal(id, amount);
-      
+
+      if (
+        purpose !== undefined &&
+        purpose !== null &&
+        typeof purpose !== "string"
+      ) {
+        return res.status(400).json({
+          message: "Invalid withdrawal purpose"
+        });
+      }
+
+      const updatedGoal = await storage.withdrawFundsFromGoal(
+        id,
+        amount,
+        purpose?.trim() || undefined
+      );
+
       if (!updatedGoal) {
-        return res.status(404).json({ message: "Goal not found or insufficient funds" });
-      }
-      
-      res.status(200).json(updatedGoal);
-    } catch (error) {
-      res.status(400).json({ message: error.message });
-    }
-  });
-  
-  // Auto-allocate savings to vault goals based on proportional distribution
-  app.post(`${api}/auto-allocate-savings`, async (req: Request, res: Response) => {
-    try {
-      const { amount, month, year } = req.body;
-      const userId = req.session.userId!;
-      
-      if (!userId || !amount || isNaN(amount) || amount <= 0) {
-        return res.status(400).json({ message: "Missing or invalid parameters" });
-      }
-      
-      // Get all active vault goals
-      const goals = await storage.getVaultGoals(userId);
-      
-      if (!goals || goals.length === 0) {
-        return res.status(200).json({ 
-          message: "No goals available for allocation", 
-          allocated: false 
+        return res.status(404).json({
+          message: "Goal not found"
         });
       }
-      
-      // Calculate total target amount across all incomplete goals
-      const incompleteGoals = goals.filter(goal => {
-        const currentAmount = goal.currentAmount || 0;
-        return currentAmount < goal.targetAmount;
-      });
-      
-      if (incompleteGoals.length === 0) {
-        return res.status(200).json({ 
-          message: "All goals are already complete", 
-          allocated: false 
-        });
-      }
-      
-      // Calculate total remaining amount needed across all incomplete goals
-      const totalRemainingAmount = incompleteGoals.reduce((total, goal) => {
-        return total + (goal.targetAmount - (goal.currentAmount || 0));
-      }, 0);
-      
-      console.log(`Auto-allocating ₹${amount} to ${incompleteGoals.length} goals. Total needed: ₹${totalRemainingAmount}`);
-      
-      // Allocate savings proportionally to each goal based on remaining amount needed
-      const allocations = [];
-      let remainingAllocation = amount;
-      
-      for (const goal of incompleteGoals) {
-        // Calculate remaining needed for this goal
-        const currentAmount = goal.currentAmount || 0;
-        const remainingNeeded = goal.targetAmount - currentAmount;
-        
-        // Calculate proportion based on remaining amount needed
-        const proportion = remainingNeeded / totalRemainingAmount;
-        
-        // Calculate allocation amount (rounded to nearest integer)
-        let allocation = Math.min(remainingAllocation, Math.round(amount * proportion));
-        
-        // Ensure we don't exceed the goal target
-        allocation = Math.min(allocation, remainingNeeded);
-        
-        if (allocation > 0) {
-          // Update the goal with the allocated amount
-          const newAmount = currentAmount + allocation;
-          await storage.updateVaultGoal(goal.id, {
-            currentAmount: newAmount
-          });
-          
-          // Create a transaction record for this allocation
-          await storage.createTransaction({
-            userId,
-            type: "transfer",
-            amount: allocation,
-            description: `Auto-allocation to ${goal.name}`,
-            category: "Savings",
-            date: new Date()
-          });
-          
-          // Record the allocation
-          allocations.push({
-            goalId: goal.id,
-            goalName: goal.name,
-            allocatedAmount: allocation,
-            newTotal: newAmount,
-            targetAmount: goal.targetAmount,
-            percentage: Math.round((newAmount / goal.targetAmount) * 100)
-          });
-          
-          remainingAllocation -= allocation;
-        }
-        
-        // If we've allocated all available funds, stop
-        if (remainingAllocation <= 0) break;
-      }
-      
-      // If there's still money left and we have goals, allocate the rest to the first goal
-      if (remainingAllocation > 0 && incompleteGoals.length > 0) {
-        const firstGoal = incompleteGoals[0];
-        const remainingNeeded = firstGoal.targetAmount - (firstGoal.currentAmount || 0);
-        
-        // Only allocate if there's still room in the goal
-        if (remainingNeeded > 0) {
-          const additionalAmount = Math.min(remainingAllocation, remainingNeeded);
-          const newAmount = (firstGoal.currentAmount || 0) + additionalAmount;
-          
-          // Update the goal
-          await storage.updateVaultGoal(firstGoal.id, {
-            currentAmount: newAmount
-          });
-          
-          // Update the existing allocation or add a new one
-          const existingAllocation = allocations.find(a => a.goalId === firstGoal.id);
-          if (existingAllocation) {
-            existingAllocation.allocatedAmount += additionalAmount;
-            existingAllocation.newTotal = newAmount;
-            existingAllocation.percentage = Math.round((newAmount / firstGoal.targetAmount) * 100);
-          } else {
-            allocations.push({
-              goalId: firstGoal.id,
-              goalName: firstGoal.name,
-              allocatedAmount: additionalAmount,
-              newTotal: newAmount,
-              targetAmount: firstGoal.targetAmount,
-              percentage: Math.round((newAmount / firstGoal.targetAmount) * 100)
-            });
-          }
-          
-          // Create another transaction record for this additional allocation
-          await storage.createTransaction({
-            userId,
-            type: "transfer",
-            amount: additionalAmount,
-            description: `Additional allocation to ${firstGoal.name}`,
-            category: "Savings",
-            date: new Date()
-          });
-          
-          remainingAllocation -= additionalAmount;
-        }
-      }
-      
-      console.log(`Allocation complete. Allocated: ₹${amount - remainingAllocation}, Remaining: ₹${remainingAllocation}`);
-      
-      // Set header to notify of financial data changes
-      res.set('X-Financial-Data-Changed', 'true');
-      
-      // Return the allocation results
-      res.status(200).json({
-        allocated: true,
-        totalAmount: amount,
-        totalAllocated: amount - remainingAllocation,
-        allocations,
-        remainingUnallocated: remainingAllocation
-      });
+
+      return res.status(200).json(updatedGoal);
+
     } catch (error) {
-      console.error("Error auto-allocating savings:", error);
-      res.status(400).json({ message: error.message });
+      return res.status(400).json({
+        message: error instanceof Error
+          ? error.message
+          : "Failed to withdraw funds"
+      });
     }
   });
 
@@ -1497,11 +1577,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Get month and year from query params if provided, otherwise use current date
-      const month = req.query.month !== undefined ? parseInt(req.query.month as string) : new Date().getMonth() + 1; // Add 1 because client expects 1-based months
-      const year = req.query.year !== undefined ? parseInt(req.query.year as string) : new Date().getFullYear();
-      
-      if (isNaN(month) || isNaN(year)) {
-        return res.status(400).json({ message: "Invalid month or year" });
+      // Determine the current month and year in IST
+      const istNow = new Date(
+        Date.now() + 330 * 60 * 1000
+      );
+
+      const month = req.query.month !== undefined
+        ? Number(req.query.month)
+        : istNow.getUTCMonth() + 1;
+
+      const year = req.query.year !== undefined
+        ? Number(req.query.year)
+        : istNow.getUTCFullYear();
+
+      // Validate the selected month and year
+      if (
+        !Number.isInteger(month) ||
+        month < 1 ||
+        month > 12 ||
+        !Number.isInteger(year) ||
+        year < 1900 ||
+        year > 9999
+      ) {
+        return res.status(400).json({
+          message: "Invalid month or year"
+        });
       }
       
       console.log(`Getting dashboard summary for user ${userId}, month ${month}, year ${year}`);
@@ -1524,19 +1624,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .filter(transaction => transaction.type === "bill")
         .reduce((total, transaction) => total + transaction.amount, 0);
       
-      // Include paid bills in total expenses
-      const totalExpenses = regularExpenses + billPayments;
-      
-      // Calculate savings without counting unpaid bills
-      // or deducting paid bills twice
-      const totalOutflow = totalExpenses;
-      const savings = Math.max(0, totalIncome - totalOutflow);
+      // Get Vault transactions for the selected month
+      const vaultHistory = await storage.getMonthlyVaultTransactions(
+        userId, month, year
+      );
+
+      // Calculate expenses funded from Vault balances
+      const vaultExpenses = vaultHistory
+        .filter(transaction =>
+          transaction.type === "withdrawal" ||
+          transaction.type === "deletion_expense"
+        )
+        .reduce(
+          (total, transaction) => total + transaction.amount, 0
+        );
+
+      // Include paid bills and Vault-funded expenses
+      const totalExpenses =
+        regularExpenses + billPayments + vaultExpenses;
+
+      // Calculate available monthly savings
+      const savings = await storage.getAvailableMonthlySavings(
+        userId, month, year
+      );
       
       console.log(`Financial summary:
         Total Income: ${totalIncome}
         Total Expenses: ${totalExpenses}
         Bill Payments: ${billPayments}
-        Total Outflow: ${totalOutflow}
+        Vault Expenses: ${vaultExpenses}
         Calculated Savings: ${savings}
       `);
       
@@ -1667,17 +1783,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
           });
         }
       
-      const now = new Date();
-      const currentMonth = now.getMonth();
-      const currentYear = now.getFullYear();
+      const now = new Date(
+        Date.now() + 330 * 60 * 1000
+      );
+
+      const currentMonth = now.getUTCMonth();
+      const currentYear = now.getUTCFullYear();
+
+      // Generate sample dates using IST calendar boundaries
+      const demoDate = (
+        year: number,
+        month: number,
+        day: number
+      ) => new Date(
+        Date.UTC(year, month, day) -
+        330 * 60 * 1000
+      );
       
       // Create sample incomes
       await storage.createIncome({
         userId,
         name: "Salary",
-        amount: 4250,
+        amount: 42500,
         category: "Employment",
-        date: new Date(currentYear, currentMonth, 1),
+        date: demoDate(currentYear, currentMonth, 1),
         recurring: true,
         frequency: "monthly",
         notes: "Monthly salary"
@@ -1689,7 +1818,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         name: "Grocery Shopping",
         amount: 85.40,
         category: "Food",
-        date: new Date(currentYear, currentMonth, 15),
+        date: demoDate(currentYear, currentMonth, 15),
         recurring: false,
         frequency: null,
         notes: "Weekly groceries"
@@ -1700,7 +1829,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         name: "Netflix Subscription",
         amount: 14.99,
         category: "Entertainment",
-        date: new Date(currentYear, currentMonth, 10),
+        date: demoDate(currentYear, currentMonth, 10),
         recurring: true,
         frequency: "monthly",
         notes: "Monthly subscription"
@@ -1711,7 +1840,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         name: "Dinner with Friends",
         amount: 65.20,
         category: "Dining",
-        date: new Date(currentYear, currentMonth, 8),
+        date: demoDate(currentYear, currentMonth, 8),
         recurring: false,
         frequency: null,
         notes: "Restaurant dinner"
@@ -1723,16 +1852,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         name: "Emergency Fund",
         targetAmount: 10000,
         currentAmount: 3000,
-        deadline: new Date(currentYear + 1, 0, 1),
+        deadline: demoDate(currentYear + 1, 0, 1),
         notes: "Emergency fund for unexpected expenses"
       });
       
       await storage.createVaultGoal({
         userId,
-        name: "Vacation 2023",
+        name: "Vacation Fund",
         targetAmount: 2500,
         currentAmount: 1800,
-        deadline: new Date(currentYear, 7, 1),
+        deadline: demoDate(currentYear + 1, 7, 1),
         notes: "Summer vacation funds"
       });
       
@@ -1741,7 +1870,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         name: "New Laptop",
         targetAmount: 1500,
         currentAmount: 900,
-        deadline: new Date(currentYear, 11, 1),
+        deadline: demoDate(currentYear, currentMonth + 3, 1),
         notes: "Saving for a new laptop"
       });
       
@@ -1750,7 +1879,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userId,
         name: "Internet Bill",
         amount: 59.99,
-        dueDate: new Date(currentYear, currentMonth, now.getDate() + 2),
+        dueDate: demoDate(currentYear, currentMonth, now.getUTCDate() + 2),
         category: "Utilities",
         recurring: true,
         frequency: "monthly",
@@ -1764,7 +1893,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userId,
         name: "Credit Card Payment",
         amount: 350,
-        dueDate: new Date(currentYear, currentMonth, now.getDate() + 5),
+        dueDate: demoDate(currentYear, currentMonth, now.getUTCDate() + 5),
         category: "Finance",
         recurring: true,
         frequency: "monthly",
@@ -1778,7 +1907,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userId,
         name: "Phone Bill",
         amount: 45,
-        dueDate: new Date(currentYear, currentMonth, now.getDate() + 8),
+        dueDate: demoDate(currentYear, currentMonth, now.getUTCDate() + 8),
         category: "Utilities",
         recurring: true,
         frequency: "monthly",
@@ -1792,7 +1921,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userId,
         name: "Car Loan EMI",
         amount: 275.50,
-        dueDate: new Date(currentYear, currentMonth, now.getDate() + 12),
+        dueDate: demoDate(currentYear, currentMonth, now.getUTCDate() + 12),
         category: "Loans",
         recurring: true,
         frequency: "monthly",
