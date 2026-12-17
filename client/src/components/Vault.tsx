@@ -80,6 +80,7 @@ const Vault = ({ userId, monthlySavings = 0 }: VaultProps) => {
             <button
               className="text-[#4CAF50] hover:text-green-400 transition-colors flex items-center"
               onClick={() => setShowGoalForm(true)}
+              aria-label="Create new vault goal"
             >
               <Sparkles className="h-4 w-4 mr-1" />
               <span className="text-xs">Create New Goal</span>
@@ -94,14 +95,15 @@ const Vault = ({ userId, monthlySavings = 0 }: VaultProps) => {
           </div>
         </div>
         
-        {monthlySavings > 0 && (
-          <div className="mb-4 bg-[#2D2D2D]/50 rounded-lg p-3 flex items-center text-sm">
-            <Sparkles className="h-4 w-4 mr-2 text-[#FFD700]" />
-            <p className="text-[#CCCCCC]">
-              Available to allocate: <span className="text-white font-medium">{formatCurrency(monthlySavings)}</span>
-            </p>
-          </div>
-        )}
+        <div className="mb-4 bg-[#2D2D2D]/50 rounded-lg p-3 flex items-center text-sm">
+          <Sparkles className="h-4 w-4 mr-2 text-[#FFD700]" />
+          <p className="text-[#CCCCCC]">
+            Available Monthly Savings:{" "}
+            <span className="text-white font-medium">
+              {formatCurrency(monthlySavings)}
+            </span>
+          </p>
+        </div>
         
         {topGoals.length > 0 ? (
           topGoals.map(goal => {
