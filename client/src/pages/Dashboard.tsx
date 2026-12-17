@@ -12,10 +12,8 @@ import {
   ShoppingIcon, 
   InvestmentIcon, 
   UtilitiesIcon,
-  OtherIcon,
   DebtIcon
 } from "@/components/CategoryIcons";
-import AnimatedIcon from "@/components/AnimatedIcon";
 import ExpenseChart from "@/components/ExpenseChart";
 import Vault from "@/components/Vault";
 
@@ -39,8 +37,24 @@ interface DashboardSummary {
 
 const Dashboard = ({ userId }: DashboardProps) => {
   const queryClient = useQueryClient();
-  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+
+  // Current month and year in Indian Standard Time
+  const istNow = new Date(
+    Date.now() + 330 * 60 * 1000
+  );
+
+  const currentMonth = istNow.getUTCMonth();
+  const currentYear = istNow.getUTCFullYear();
+
+  const [selectedMonth, setSelectedMonth] =
+    useState<number>(currentMonth);
+
+  const [selectedYear, setSelectedYear] =
+    useState<number>(currentYear);
+
+  const isCurrentPeriod =
+    selectedMonth === currentMonth &&
+    selectedYear === currentYear;
   
   // Handle date change from DateSelector
   const handleDateChange = (month: number, year: number) => {
@@ -62,7 +76,7 @@ const Dashboard = ({ userId }: DashboardProps) => {
     });
   };
   
-  const { data: summary, isLoading } = useQuery<DashboardSummary>({
+  const { data: summary } = useQuery<DashboardSummary>({
     queryKey: ['/api/dashboard/summary', userId, selectedMonth, selectedYear],
     queryFn: async () => {
       // For JavaScript, months are 0-based (0 = January, 11 = December)
@@ -74,6 +88,42 @@ const Dashboard = ({ userId }: DashboardProps) => {
     }
   });
 
+    // Fetch current-month financial data for Vault funding
+  // when the Dashboard is displaying a different month.
+  const {
+    data: currentMonthSummary
+  } = useQuery<DashboardSummary>({
+    queryKey: [
+      "/api/dashboard/summary",
+      userId,
+      currentMonth,
+      currentYear
+    ],
+    queryFn: async () => {
+      const apiMonth = currentMonth + 1;
+
+      const res = await fetch(
+        `/api/dashboard/summary?userId=${userId}&month=${apiMonth}&year=${currentYear}`,
+        {
+          credentials: "include"
+        }
+      );
+
+      if (!res.ok) {
+        throw new Error(
+          "Failed to fetch current month savings"
+        );
+      }
+
+      return res.json();
+    },
+    enabled: !isCurrentPeriod
+  });
+
+  const availableVaultSavings = isCurrentPeriod
+    ? summary?.savings
+    : currentMonthSummary?.savings;
+
   // Effect to refresh data when a financial transaction is added/updated/deleted
   useEffect(() => {
     // Create event listener for custom events signaling financial data changes
@@ -81,9 +131,10 @@ const Dashboard = ({ userId }: DashboardProps) => {
       // Invalidate all relevant queries to ensure fresh data
       const apiMonth = selectedMonth + 1;
       
-      // Invalidate dashboard summary
-      queryClient.invalidateQueries({ 
-        queryKey: ['/api/dashboard/summary', userId, selectedMonth, selectedYear]
+      // Refresh all Dashboard summary periods,
+      // including the current month's Vault funding balance.
+      queryClient.invalidateQueries({
+        queryKey: ['/api/dashboard/summary']
       });
       
       // Invalidate transactions
@@ -198,9 +249,9 @@ const Dashboard = ({ userId }: DashboardProps) => {
             />
           </div>
           <div className="lg:col-span-3">
-            <Vault 
-              userId={userId} 
-              monthlySavings={summary?.savings || 0} 
+            <Vault
+              userId={userId}
+              monthlySavings={availableVaultSavings ?? 0}
             />
           </div>
         </div>
