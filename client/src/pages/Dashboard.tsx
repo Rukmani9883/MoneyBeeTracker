@@ -76,7 +76,11 @@ const Dashboard = ({ userId }: DashboardProps) => {
     });
   };
   
-  const { data: summary } = useQuery<DashboardSummary>({
+  const {
+    data: summary,
+    isLoading: isSummaryLoading,
+    isError: isSummaryError
+  } = useQuery<DashboardSummary>({
     queryKey: ['/api/dashboard/summary', userId, selectedMonth, selectedYear],
     queryFn: async () => {
       // For JavaScript, months are 0-based (0 = January, 11 = December)
@@ -91,7 +95,9 @@ const Dashboard = ({ userId }: DashboardProps) => {
     // Fetch current-month financial data for Vault funding
   // when the Dashboard is displaying a different month.
   const {
-    data: currentMonthSummary
+    data: currentMonthSummary,
+    isLoading: isCurrentMonthSummaryLoading,
+    isError: isCurrentMonthSummaryError
   } = useQuery<DashboardSummary>({
     queryKey: [
       "/api/dashboard/summary",
@@ -123,6 +129,14 @@ const Dashboard = ({ userId }: DashboardProps) => {
   const availableVaultSavings = isCurrentPeriod
     ? summary?.savings
     : currentMonthSummary?.savings;
+
+  const isVaultSavingsLoading = isCurrentPeriod
+    ? isSummaryLoading
+    : isCurrentMonthSummaryLoading;
+
+  const isVaultSavingsError = isCurrentPeriod
+    ? isSummaryError
+    : isCurrentMonthSummaryError;
 
   // Effect to refresh data when a financial transaction is added/updated/deleted
   useEffect(() => {
@@ -251,7 +265,9 @@ const Dashboard = ({ userId }: DashboardProps) => {
           <div className="lg:col-span-3">
             <Vault
               userId={userId}
-              monthlySavings={availableVaultSavings ?? 0}
+              monthlySavings={availableVaultSavings}
+              savingsLoading={isVaultSavingsLoading}
+              savingsError={isVaultSavingsError}
             />
           </div>
         </div>
