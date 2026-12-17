@@ -10,6 +10,7 @@ import { formatCurrency } from "@/lib/utils";
 import ProgressBar from "@/components/ProgressBar";
 import { useToast } from "@/hooks/use-toast";
 import DateSelector from "@/components/DateSelector";
+import { notifyFinancialDataChanged } from "@/lib/eventUtils";
 import { 
   Dialog, 
   DialogContent, 
@@ -38,27 +39,32 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
   const prefersReducedMotion = useReducedMotion();
   const [isSettingGoal, setIsSettingGoal] = useState(false);
   const [goalAmount, setGoalAmount] = useState("");
-  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  // Current financial period in Indian Standard Time
+  const istNow = new Date(
+    Date.now() + 330 * 60 * 1000
+  );
+
+  const [selectedMonth, setSelectedMonth] =
+    useState<number>(istNow.getUTCMonth());
+
+  const [selectedYear, setSelectedYear] =
+    useState<number>(istNow.getUTCFullYear());
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // Handle date change
+  // Handle selected financial period changes
   const handleDateChange = (month: number, year: number) => {
     setSelectedMonth(month);
     setSelectedYear(year);
-    
-    // Invalidate relevant queries when date changes
-    queryClient.invalidateQueries({ 
-      queryKey: ['/api/dashboard/summary'] 
-    });
-    queryClient.invalidateQueries({ 
-      queryKey: ['/api/savings'] 
-    });
   };
 
   // Get total income, expenses, and savings from summary
-  const { data: summary, isLoading: isSummaryLoading } = useQuery({
+  const {
+    data: summary,
+    isLoading: isSummaryLoading,
+    isError: isSummaryError,
+    refetch: refetchSummary
+  } = useQuery({
     queryKey: ['/api/dashboard/summary', userId, selectedMonth, selectedYear],
     queryFn: async () => {
       // API expects 1-based months
@@ -70,7 +76,12 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
   });
 
   // Get savings history with date filter
-  const { data: savings, isLoading: isSavingsLoading } = useQuery<Saving[]>({
+  const {
+    data: savings,
+    isLoading: isSavingsLoading,
+    isError: isSavingsError,
+    refetch: refetchSavings
+  } = useQuery<Saving[]>({
     queryKey: ['/api/savings', userId, selectedMonth, selectedYear],
     queryFn: async () => {
       // API expects 1-based months
@@ -81,34 +92,24 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
     }
   });
 
+    const isFinancialDataLoading =
+    isSummaryLoading || isSavingsLoading;
+
+  const isFinancialDataError =
+    isSummaryError ||
+    isSavingsError ||
+    (!isSummaryLoading &&
+      (!summary ||
+        typeof summary.savings !== "number" ||
+        !Number.isFinite(summary.savings)));
+
   // Set savings goal mutation
   const setSavingsGoalMutation = useMutation({
     mutationFn: async (data: { userId: number, month: string, year: number, amount: number, goal: number }) => {
     const response = await apiRequest('POST', '/api/savings', data);
     return response as Saving;
     },
-    onSuccess: async (savedGoal) => {
-      const monthNames = [
-        "January", "February", "March", "April",
-        "May", "June", "July", "August",
-        "September", "October", "November", "December"
-      ];
-    
-      const savingsQueryKey = [
-        '/api/savings',
-        userId,
-        monthNames.indexOf(savedGoal.month),
-        savedGoal.year
-      ];
-    
-      await queryClient.cancelQueries({
-        queryKey: savingsQueryKey
-      });
-    
-      queryClient.setQueryData<Saving[]>(
-        savingsQueryKey,
-        [savedGoal]
-      );
+    onSuccess: async () => {
     
       setIsSettingGoal(false);
       setGoalAmount("");
@@ -126,6 +127,8 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
       await queryClient.invalidateQueries({
         queryKey: ['/api/savings']
       });
+
+      notifyFinancialDataChanged();
     },
     onError: (error) => {
       toast({
@@ -137,23 +140,50 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
   });
 
   const handleSetGoal = () => {
-    if (!goalAmount || isNaN(parseFloat(goalAmount)) || parseFloat(goalAmount) <= 0) {
+    if (
+      setSavingsGoalMutation.isPending ||
+      isFinancialDataLoading ||
+      isFinancialDataError
+    ) return;
+
+    const amount = Number(goalAmount);
+
+    if (!Number.isFinite(amount) || amount <= 0) {
       toast({
         title: "Invalid amount",
-        description: "Please enter a valid savings goal amount.",
+        description:
+          "Please enter a valid savings goal amount.",
         variant: "destructive",
       });
       return;
     }
 
-    const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-    
+    if (
+      !summary ||
+      typeof summary.savings !== "number" ||
+      !Number.isFinite(summary.savings)
+    ) {
+      toast({
+        title: "Savings data unavailable",
+        description:
+          "Please wait for your financial data to load and try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const monthNames = [
+      "January", "February", "March", "April",
+      "May", "June", "July", "August",
+      "September", "October", "November", "December"
+    ];
+
     setSavingsGoalMutation.mutate({
       userId,
       month: monthNames[selectedMonth],
       year: selectedYear,
-      amount: summary?.savings || 0,
-      goal: parseFloat(goalAmount)
+      amount: summary.savings,
+      goal: amount
     });
   };
 
@@ -170,7 +200,7 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
   );
   
   const monthlyTarget = currentSaving?.goal ?? 0;
-  const actualSavings = summary?.savings ?? currentSaving?.amount ?? 0;
+  const actualSavings = summary?.savings ?? 0;
   const remainingAmount = Math.max(0, monthlyTarget - actualSavings);
   
   // Calculate savings goal progress
@@ -236,9 +266,9 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
       };
     } else {
       return {
-        color: "#F44336",
+        color: "#FF9800",
         icon: <TrendingDown className="h-5 w-5" />,
-        text: "Spending more than earning"
+        text: "No available monthly savings"
       };
     }
   };
@@ -250,7 +280,18 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
       <Header
         title="Savings Tracker"
         userId={userId}
-        onAdd={() => setIsSettingGoal(true)}
+        onAdd={() => {
+          if (isFinancialDataLoading || isFinancialDataError) {
+            toast({
+              title: "Savings data unavailable",
+              description: "Please load your financial data first.",
+              variant: "destructive",
+            });
+            return;
+          }
+
+          setIsSettingGoal(true);
+        }}
         addLabel="Set Monthly Goal"
       />
             
@@ -267,6 +308,58 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
           <DateSelector onDateChange={handleDateChange} />
         </div>
         
+        {isFinancialDataLoading ? (
+          <Card className="bg-[#1E1E1E] border-[#2D2D2D] mb-6">
+            <CardContent
+              className="p-6"
+              role="status"
+              aria-label="Loading savings data"
+            >
+              <div className="animate-pulse space-y-4">
+                <div className="h-6 w-48 bg-[#2D2D2D] rounded" />
+
+                <div className="h-64 bg-[#2D2D2D] rounded-lg" />
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="h-20 bg-[#2D2D2D] rounded-lg" />
+                  <div className="h-20 bg-[#2D2D2D] rounded-lg" />
+                  <div className="h-20 bg-[#2D2D2D] rounded-lg" />
+                </div>
+              </div>
+
+              <p className="text-sm text-[#999999] mt-4">
+                Loading your monthly savings...
+              </p>
+            </CardContent>
+          </Card>
+        ) : isFinancialDataError ? (
+          <Card className="bg-[#1E1E1E] border-[#2D2D2D] mb-6">
+            <CardContent className="p-8 text-center" role="alert">
+              <AlertTriangle className="h-10 w-10 text-[#FF9800] mx-auto mb-3" />
+
+              <h3 className="text-white font-medium mb-2">
+                Unable to load savings data
+              </h3>
+
+              <p className="text-sm text-[#999999] mb-4">
+                Your monthly savings balance is currently unavailable.
+                Please try again.
+              </p>
+
+              <Button
+                className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200]"
+                onClick={() => {
+                  void Promise.all([
+                    refetchSummary(),
+                    refetchSavings()
+                  ]);
+                }}
+              >
+                Try Again
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
           <Card className="bg-[#1E1E1E] border-[#2D2D2D] col-span-1 lg:col-span-2">
             <CardHeader className="p-3 md:p-6">
@@ -287,7 +380,10 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
               </div>
             
               <CardDescription className="text-[#CCCCCC] text-xs md:text-sm">
-                Track your savings progress over time
+                Track your available monthly savings after regular expenses,
+                bill payments and Vault contributions.
+                Funds returned from Vault goals are included.
+                Vault withdrawals are not deducted twice.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -384,8 +480,14 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
                 </Card>
                 <Card className="bg-[#2D2D2D] border-[#444]">
                   <CardContent className="p-4">
-                    <div className="text-[#CCCCCC] text-sm mb-1">Savings This Month</div>
-                    <div className="text-white text-xl font-mono font-semibold">{formatCurrency(summary?.savings || 0)}</div>
+                    <div className="text-[#CCCCCC] text-sm mb-1">Available Monthly Savings</div>
+                    <div className="text-white text-xl font-mono font-semibold">
+                      {isFinancialDataLoading
+                        ? "Loading..."
+                        : isFinancialDataError
+                          ? "Unavailable"
+                          : formatCurrency(actualSavings)}
+                    </div>
                   </CardContent>
                 </Card>
               </div>
@@ -479,6 +581,7 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
             </CardContent>
           </Card>
         </div>
+        )}
 
         <Card className="bg-[#1E1E1E] border-[#2D2D2D] mb-6">
           <CardHeader>
@@ -559,6 +662,9 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
               <Input
                 id="goal-amount"
                 type="number"
+                min="0.01"
+                step="0.01"
+                disabled={setSavingsGoalMutation.isPending}
                 placeholder="Enter amount"
                 value={goalAmount}
                 onChange={(e) => setGoalAmount(e.target.value)}
@@ -569,15 +675,33 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
             <div className="bg-[#2D2D2D]/50 p-3 rounded-md text-[#CCCCCC] text-sm">
               <div className="flex justify-between mb-1">
                 <span>Current Monthly Income:</span>
-                <span className="text-white font-mono">{formatCurrency(summary?.totalIncome || 0)}</span>
+                <span className="text-white font-mono">
+                  {isFinancialDataLoading
+                    ? "Loading..."
+                    : isFinancialDataError
+                      ? "Unavailable"
+                      : formatCurrency(summary.totalIncome)}
+                </span>
               </div>
               <div className="flex justify-between mb-1">
                 <span>Current Monthly Expenses:</span>
-                <span className="text-white font-mono">{formatCurrency(summary?.totalExpenses || 0)}</span>
+                <span className="text-white font-mono">
+                  {isFinancialDataLoading
+                    ? "Loading..."
+                    : isFinancialDataError
+                      ? "Unavailable"
+                      : formatCurrency(summary.totalExpenses)}
+                </span>
               </div>
               <div className="flex justify-between pt-1 border-t border-[#444]">
                 <span>Available for Savings:</span>
-                <span className="text-[#4CAF50] font-mono">{formatCurrency(summary?.savings || 0)}</span>
+                <span className="text-[#4CAF50] font-mono">
+                  {isFinancialDataLoading
+                    ? "Loading..."
+                    : isFinancialDataError
+                      ? "Unavailable"
+                      : formatCurrency(actualSavings)}
+                </span>
               </div>
             </div>
           </div>
@@ -593,7 +717,11 @@ const SavingsPage = ({ userId }: SavingsPageProps) => {
             <Button 
               className="bg-[#FFD700] text-[#121212] hover:bg-[#E6C200]"
               onClick={handleSetGoal}
-              disabled={setSavingsGoalMutation.isPending}
+              disabled={
+                setSavingsGoalMutation.isPending ||
+                isFinancialDataLoading ||
+                isFinancialDataError
+              }
             >
               {setSavingsGoalMutation.isPending ? "Saving..." : "Set Goal"}
             </Button>
