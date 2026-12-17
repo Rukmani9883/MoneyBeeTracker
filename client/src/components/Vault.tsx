@@ -15,11 +15,27 @@ import {
 interface VaultProps {
   userId: number;
   monthlySavings?: number;
+  savingsLoading?: boolean;
+  savingsError?: boolean;
 }
-
-const Vault = ({ userId, monthlySavings = 0 }: VaultProps) => {
+const Vault = ({
+  userId,
+  monthlySavings,
+  savingsLoading = false,
+  savingsError = false
+}: VaultProps) => {
   const [showGoalForm, setShowGoalForm] = useState(false);
   const queryClient = useQueryClient();
+
+    // Current Vault funding period in Indian Standard Time
+  const currentMonthLabel = new Date().toLocaleDateString(
+    "en-IN",
+    {
+      month: "long",
+      year: "numeric",
+      timeZone: "Asia/Kolkata"
+    }
+  );
   
   const { data: goals, isLoading } = useQuery<VaultGoal[]>({
     queryKey: ['/api/vault-goals', { userId }],
@@ -95,14 +111,41 @@ const Vault = ({ userId, monthlySavings = 0 }: VaultProps) => {
           </div>
         </div>
         
-        <div className="mb-4 bg-[#2D2D2D]/50 rounded-lg p-3 flex items-center text-sm">
-          <Sparkles className="h-4 w-4 mr-2 text-[#FFD700]" />
-          <p className="text-[#CCCCCC]">
-            Available Monthly Savings:{" "}
-            <span className="text-white font-medium">
-              {formatCurrency(monthlySavings)}
-            </span>
-          </p>
+        <div className="mb-4 bg-[#2D2D2D]/50 rounded-lg p-3 flex items-start text-sm">
+          <Sparkles className="h-4 w-4 mr-2 mt-1 text-[#FFD700] shrink-0" />
+
+          <div className="min-w-0 flex-1">
+            <p className="text-[#CCCCCC]">
+              Available Monthly Savings
+            </p>
+
+            <p className="text-xs text-[#999999] mt-1">
+              {currentMonthLabel} · Current Month
+            </p>
+
+            <div className="mt-2" aria-live="polite">
+              {savingsLoading ? (
+                <div
+                  role="status"
+                  aria-label="Loading available savings"
+                  className="h-5 w-24 bg-[#3D3D3D] rounded animate-pulse"
+                />
+              ) : savingsError ? (
+                <p className="text-[#F44336] text-xs">
+                  Unable to load available savings.
+                </p>
+              ) : typeof monthlySavings !== "number" ||
+                !Number.isFinite(monthlySavings) ? (
+                <p className="text-[#999999] text-xs">
+                  Savings balance unavailable.
+                </p>
+              ) : (
+                <p className="text-white font-mono font-semibold text-lg break-all">
+                  {formatCurrency(monthlySavings)}
+                </p>
+              )}
+            </div>
+          </div>
         </div>
         
         {topGoals.length > 0 ? (
