@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiRequest } from "@/lib/queryClient";
+import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -29,10 +30,20 @@ interface GoalFormProps {
 const formSchema = z.object({
   userId: z.number(),
   name: z.string().min(1, "Goal name is required"),
-  targetAmount: z.string().min(1, "Target amount is required")
-    .refine(val => !isNaN(parseFloat(val)) && parseFloat(val) > 0, "Amount must be a positive number"),
+  targetAmount: z.string()
+    .trim()
+    .min(1, "Target amount is required")
+    .refine(
+      val => Number.isFinite(Number(val)) && Number(val) > 0,
+      "Target amount must be greater than zero"
+    ),
   currentAmount: z.string()
-    .refine(val => val === "" || (!isNaN(parseFloat(val)) && parseFloat(val) >= 0), "Current amount must be a positive number")
+    .trim()
+    .refine(
+      val => val === "" ||
+        (Number.isFinite(Number(val)) && Number(val) >= 0),
+      "Initial amount must be zero or greater"
+    )
     .optional(),
   deadline: z.string().optional(),
   notes: z.string().optional(),
@@ -43,6 +54,7 @@ type FormValues = z.infer<typeof formSchema>;
 const GoalForm = ({ userId, onClose, onSuccess }: GoalFormProps) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -64,20 +76,38 @@ const GoalForm = ({ userId, onClose, onSuccess }: GoalFormProps) => {
       const goalData = {
         userId: values.userId,
         name: values.name,
-        targetAmount: parseFloat(values.targetAmount),
-        currentAmount: values.currentAmount ? parseFloat(values.currentAmount) : 0,
+        targetAmount: Number(values.targetAmount),
+        currentAmount: Number(values.currentAmount || 0),
         deadline: values.deadline ? new Date(values.deadline) : undefined,
         notes: values.notes,
       };
       
       await apiRequest("POST", "/api/vault-goals", goalData);
-      
-      // Notify all components that financial data has changed
+
+      // Refresh all affected financial data
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["/api/vault-goals"]
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["/api/dashboard/summary"]
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["/api/vault-transactions"]
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["/api/savings"]
+        })
+      ]);
+
+      // Notify other financial components
       notifyFinancialDataChanged();
       
       toast({
         title: "Goal Created",
-        description: "Your savings goal has been created successfully.",
+        description: goalData.currentAmount > 0
+          ? "Goal created and initial funding deducted from Monthly Savings."
+          : "Your savings goal has been created successfully.",
         variant: "default",
       });
       
@@ -147,7 +177,7 @@ const GoalForm = ({ userId, onClose, onSuccess }: GoalFormProps) => {
           name="currentAmount"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Current Amount (Optional)</FormLabel>
+              <FormLabel>Initial Amount (Optional)</FormLabel>
               <FormControl>
                 <div className="relative">
                   <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-white text-lg">₹</span>
@@ -161,6 +191,10 @@ const GoalForm = ({ userId, onClose, onSuccess }: GoalFormProps) => {
                   />
                 </div>
               </FormControl>
+              <p className="text-xs text-[#999999]">
+                This amount will be deducted from your available
+                Monthly Savings. Enter ₹0 to create an unfunded goal.
+              </p>
               <FormMessage />
             </FormItem>
           )}
