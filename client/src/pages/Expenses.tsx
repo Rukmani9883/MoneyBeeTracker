@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Expense } from "@shared/schema";
 type ExpenseWithBillPayment = Expense & {
   isBillPayment?: boolean;
+  isVaultExpense?: boolean;
 };
 import { apiRequest } from "@/lib/queryClient";
 import { formatCurrency, formatDateRelative } from "@/lib/utils";
@@ -52,8 +53,16 @@ const ExpensesPage = ({ userId }: ExpensesPageProps) => {
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [deletingExpenseId, setDeletingExpenseId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState("all");
-  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  // Current financial period in Indian Standard Time
+  const istNow = new Date(
+    Date.now() + 330 * 60 * 1000
+  );
+
+  const [selectedMonth, setSelectedMonth] =
+    useState<number>(istNow.getUTCMonth());
+
+  const [selectedYear, setSelectedYear] =
+    useState<number>(istNow.getUTCFullYear());
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -124,10 +133,31 @@ const ExpensesPage = ({ userId }: ExpensesPageProps) => {
   const COLORS = ['#F44336', '#2196F3', '#FF9800', '#9C27B0', '#4CAF50'];
 
   const handleDeleteConfirm = () => {
-    if (deletingExpenseId) {
-      deleteExpenseMutation.mutate(deletingExpenseId);
+    if (deletingExpenseId === null) return;
+
+    const expense = expenses?.find(
+      item => item.id === deletingExpenseId
+    );
+
+    if (
+      !expense ||
+      expense.id <= 0 ||
+      expense.isBillPayment ||
+      expense.isVaultExpense
+    ) {
+      toast({
+        title: "Unable to delete expense",
+        description:
+          "Only regular expense records can be deleted directly.",
+        variant: "destructive",
+      });
+
       setDeletingExpenseId(null);
+      return;
     }
+
+    deleteExpenseMutation.mutate(deletingExpenseId);
+    setDeletingExpenseId(null);
   };
 
   const getTotalExpenses = () => {
@@ -149,12 +179,17 @@ const weeklyData = [
 
 expenses?.forEach((expense) => {
   const date = new Date(expense.date);
-  const day = date.getDay();
+
+  if (Number.isNaN(date.getTime())) return;
+
+  const istDate = new Date(
+    date.getTime() + 330 * 60 * 1000
+  );
+
+  const day = istDate.getUTCDay();
   const index = (day + 6) % 7;
 
-  if (!isNaN(date.getTime())) {
-    weeklyData[index].amount += expense.amount;
-  }
+  weeklyData[index].amount += expense.amount;
 });
 
   return (
@@ -265,7 +300,11 @@ expenses?.forEach((expense) => {
                               </span>
                             </div>
                 
-                            {expense.isBillPayment ? (
+                            {expense.isVaultExpense ? (
+                              <span className="text-xs text-[#FFD700] shrink-0">
+                                Vault Expense
+                              </span>
+                            ) : expense.isBillPayment ? (
                               <span className="text-xs text-[#4CAF50] shrink-0">
                                 Paid Bill
                               </span>
@@ -319,7 +358,11 @@ expenses?.forEach((expense) => {
                                 {formatCurrency(expense.amount)}
                               </TableCell>
                               <TableCell className="text-right">
-                                {expense.isBillPayment ? (
+                                {expense.isVaultExpense ? (
+                                  <span className="text-xs text-[#FFD700]">
+                                    Vault Expense
+                                  </span>
+                                ) : expense.isBillPayment ? (
                                   <span className="text-xs text-[#4CAF50]">
                                     Paid Bill
                                   </span>
