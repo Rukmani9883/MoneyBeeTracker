@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Header from "@/components/Header";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { VaultGoal } from "@shared/schema";
+import { VaultGoal, VaultTransaction } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
 import { formatCurrency, formatDateRelative } from "@/lib/utils";
 import ProgressBar from "@/components/ProgressBar";
@@ -19,8 +19,17 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, Target, ArrowUp, ArrowDown, Trash2, PiggyBank } from "lucide-react";
+import {
+  Plus,
+  Target,
+  ArrowUp,
+  ArrowDown,
+  Trash2,
+  PiggyBank,
+  History
+} from "lucide-react";
 import GoalForm from "@/components/GoalForm";
+import { notifyFinancialDataChanged } from "@/lib/eventUtils";
 import {
   PieChart,
   Pie,
@@ -30,7 +39,6 @@ import {
 } from "recharts";
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -50,9 +58,46 @@ const VaultPage = ({ userId }: VaultPageProps) => {
   const [isWithdrawingFunds, setIsWithdrawingFunds] = useState(false);
   const [selectedGoalId, setSelectedGoalId] = useState<number | null>(null);
   const [fundAmount, setFundAmount] = useState("");
+  const [withdrawalPurpose, setWithdrawalPurpose] = useState("");
   const [deletingGoalId, setDeletingGoalId] = useState<number | null>(null);
+    const [historyMonth, setHistoryMonth] = useState(() => {
+    const now = new Date(
+      Date.now() + 330 * 60 * 1000
+    );
+
+    return `${now.getUTCFullYear()}-${String(
+      now.getUTCMonth() + 1
+    ).padStart(2, "0")}`;
+  });
+
+  const [historyYear, historyMonthNumber] = historyMonth.split("-").map(Number);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  const refreshFinancialData = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["/api/vault-goals"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/dashboard/summary"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/vault-transactions"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/savings"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/expenses"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/expenses/summary"]
+      })
+    ]);
+
+    notifyFinancialDataChanged();
+  };
 
   // Get vault goals
   const { data: goals, isLoading } = useQuery<VaultGoal[]>({
@@ -64,27 +109,85 @@ const VaultPage = ({ userId }: VaultPageProps) => {
     }
   });
 
+    // Get monthly Vault transaction history
+  const {
+    data: vaultHistory,
+    isLoading: isHistoryLoading,
+    isError: isHistoryError,
+    refetch: refetchHistory
+  } = useQuery<VaultTransaction[]>({
+    queryKey: [
+      "/api/vault-transactions",
+      {
+        userId,
+        month: historyMonthNumber,
+        year: historyYear
+      }
+    ],
+    queryFn: async () => {
+      const res = await fetch(
+        `/api/vault-transactions?month=${historyMonthNumber}&year=${historyYear}`,
+        {
+          credentials: "include"
+        }
+      );
+
+      if (!res.ok) {
+        throw new Error(
+          "Failed to fetch Vault transaction history"
+        );
+      }
+
+      return res.json();
+    },
+    enabled:
+      Number.isInteger(historyMonthNumber) &&
+      historyMonthNumber >= 1 &&
+      historyMonthNumber <= 12 &&
+      Number.isInteger(historyYear) &&
+      historyYear >= 1900 &&
+      historyYear <= 9999
+  });
+
+    const deletingGoal = goals?.find(
+    goal => goal.id === deletingGoalId
+  );
+
+  const deletingGoalBalance = deletingGoal?.currentAmount || 0;
+
   // Add funds mutation
   const addFundsMutation = useMutation({
-    mutationFn: async ({ goalId, amount }: { goalId: number, amount: number }) => {
-      return apiRequest('POST', `/api/vault-goals/${goalId}/add-funds`, { amount });
+    mutationFn: async ({
+      goalId,
+      amount
+    }: {
+      goalId: number;
+      amount: number;
+    }) => {
+      return apiRequest(
+        "POST",
+        `/api/vault-goals/${goalId}/add-funds`,
+        { amount }
+      );
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      await refreshFinancialData();
+
       toast({
         title: "Funds added",
-        description: "The funds have been added to your goal successfully.",
+        description:
+          "Funds added to your goal and deducted from Monthly Savings.",
         variant: "default",
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/vault-goals'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/summary'] });
+
       setIsAddingFunds(false);
       setFundAmount("");
       setSelectedGoalId(null);
     },
     onError: (error) => {
       toast({
-        title: "Error",
-        description: `Failed to add funds: ${error.message}`,
+        title: "Unable to add funds",
+        description: error.message,
         variant: "destructive",
       });
     },
@@ -92,25 +195,40 @@ const VaultPage = ({ userId }: VaultPageProps) => {
 
   // Withdraw funds mutation
   const withdrawFundsMutation = useMutation({
-    mutationFn: async ({ goalId, amount }: { goalId: number, amount: number }) => {
-      return apiRequest('POST', `/api/vault-goals/${goalId}/withdraw-funds`, { amount });
+    mutationFn: async ({
+      goalId,
+      amount,
+      purpose
+    }: {
+      goalId: number;
+      amount: number;
+      purpose?: string;
+    }) => {
+      return apiRequest(
+        "POST",
+        `/api/vault-goals/${goalId}/withdraw-funds`,
+        { amount, purpose }
+      );
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      await refreshFinancialData();
+
       toast({
         title: "Funds withdrawn",
-        description: "The funds have been withdrawn from your goal successfully.",
+        description:
+          "Funds withdrawn from your goal and recorded as an expense.",
         variant: "default",
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/vault-goals'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/summary'] });
+
       setIsWithdrawingFunds(false);
       setFundAmount("");
+      setWithdrawalPurpose("");
       setSelectedGoalId(null);
     },
     onError: (error) => {
       toast({
-        title: "Error",
-        description: `Failed to withdraw funds: ${error.message}`,
+        title: "Unable to withdraw funds",
+        description: error.message,
         variant: "destructive",
       });
     },
@@ -118,34 +236,55 @@ const VaultPage = ({ userId }: VaultPageProps) => {
 
   // Delete goal mutation
   const deleteGoalMutation = useMutation({
-    mutationFn: async (goalId: number) => {
-      return apiRequest('DELETE', `/api/vault-goals/${goalId}`, null);
+    mutationFn: async ({
+      goalId,
+      action
+    }: {
+      goalId: number;
+      action?: "return" | "expense";
+    }) => {
+      return apiRequest(
+        "DELETE",
+        `/api/vault-goals/${goalId}`,
+        action ? { action } : null
+      );
     },
-    onSuccess: () => {
+    onSuccess: async (_, variables) => {
+      await refreshFinancialData();
+
+      const description =
+        variables.action === "return"
+          ? "Goal deleted and remaining funds returned to Monthly Savings."
+          : variables.action === "expense"
+            ? "Goal deleted and remaining funds recorded as an expense."
+            : "The goal has been deleted successfully.";
+
       toast({
         title: "Goal deleted",
-        description: "The goal has been deleted successfully.",
+        description,
         variant: "default",
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/vault-goals'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/summary'] });
+
       setDeletingGoalId(null);
     },
     onError: (error) => {
       toast({
-        title: "Error",
-        description: `Failed to delete goal: ${error.message}`,
+        title: "Unable to delete goal",
+        description: error.message,
         variant: "destructive",
       });
     },
   });
 
   const handleAddFunds = () => {
-    if (!selectedGoalId) return;
-    if (!fundAmount || isNaN(parseFloat(fundAmount)) || parseFloat(fundAmount) <= 0) {
+    if (!selectedGoalId || addFundsMutation.isPending) return;
+
+    const amount = Number(fundAmount);
+
+    if (!Number.isFinite(amount) || amount <= 0) {
       toast({
         title: "Invalid amount",
-        description: "Please enter a valid amount to add.",
+        description: "Please enter an amount greater than zero.",
         variant: "destructive",
       });
       return;
@@ -153,26 +292,42 @@ const VaultPage = ({ userId }: VaultPageProps) => {
 
     addFundsMutation.mutate({
       goalId: selectedGoalId,
-      amount: parseFloat(fundAmount)
+      amount
     });
   };
 
   const handleWithdrawFunds = () => {
-    if (!selectedGoalId) return;
-    if (!fundAmount || isNaN(parseFloat(fundAmount)) || parseFloat(fundAmount) <= 0) {
+    if (!selectedGoalId || withdrawFundsMutation.isPending) return;
+
+    const amount = Number(fundAmount);
+
+    if (!Number.isFinite(amount) || amount <= 0) {
       toast({
         title: "Invalid amount",
-        description: "Please enter a valid amount to withdraw.",
+        description: "Please enter an amount greater than zero.",
         variant: "destructive",
       });
       return;
     }
 
-    const selectedGoal = goals?.find(g => g.id === selectedGoalId);
-    if (selectedGoal && parseFloat(fundAmount) > (selectedGoal.currentAmount || 0)) {
+    const selectedGoal = goals?.find(
+      g => g.id === selectedGoalId
+    );
+
+    if (!selectedGoal) {
+      toast({
+        title: "Goal unavailable",
+        description: "Please select a valid Vault goal.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (amount > (selectedGoal.currentAmount || 0)) {
       toast({
         title: "Insufficient funds",
-        description: "You cannot withdraw more than the current amount in this goal.",
+        description:
+          "You cannot withdraw more than the available balance in this goal.",
         variant: "destructive",
       });
       return;
@@ -180,14 +335,66 @@ const VaultPage = ({ userId }: VaultPageProps) => {
 
     withdrawFundsMutation.mutate({
       goalId: selectedGoalId,
-      amount: parseFloat(fundAmount)
+      amount,
+      purpose: withdrawalPurpose.trim() || undefined
     });
   };
 
-  const handleDeleteGoal = () => {
-    if (deletingGoalId) {
-      deleteGoalMutation.mutate(deletingGoalId);
+  const handleDeleteGoal = (
+    action?: "return" | "expense"
+  ) => {
+    if (!deletingGoalId || deleteGoalMutation.isPending) return;
+
+    if (!deletingGoal) {
+      toast({
+        title: "Goal unavailable",
+        description: "The selected Vault goal could not be found.",
+        variant: "destructive",
+      });
+      return;
     }
+
+    if (deletingGoalBalance > 0 && !action) {
+      toast({
+        title: "Choose a fund destination",
+        description:
+          "Please choose what happens to the remaining funds.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    deleteGoalMutation.mutate({
+      goalId: deletingGoalId,
+      action
+    });
+  };
+
+    // Vault transaction display labels
+  const getTransactionLabel = (type: string) => {
+    switch (type) {
+      case "addition":
+        return "Funds Added";
+      case "withdrawal":
+        return "Funds Withdrawn";
+      case "return":
+        return "Returned to Savings";
+      case "deletion_expense":
+        return "Recorded as Expense";
+      default:
+        return "Vault Transaction";
+    }
+  };
+
+  const formatTransactionDate = (
+    date: Date | string
+  ) => {
+    return new Date(date).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Kolkata"
+    });
   };
 
   // Calculate total vault amount
@@ -200,6 +407,32 @@ const VaultPage = ({ userId }: VaultPageProps) => {
   })) || [];
 
   const COLORS = ['#4CAF50', '#2196F3', '#FFD700', '#FF9800', '#9C27B0', '#E91E63'];
+
+    // Monthly Vault transaction totals
+  const monthlyVaultAdded = (vaultHistory || [])
+    .filter(transaction => transaction.type === "addition")
+    .reduce(
+      (sum, transaction) => sum + transaction.amount,
+      0
+    );
+
+  const monthlyVaultExpenses = (vaultHistory || [])
+    .filter(
+      transaction =>
+        transaction.type === "withdrawal" ||
+        transaction.type === "deletion_expense"
+    )
+    .reduce(
+      (sum, transaction) => sum + transaction.amount,
+      0
+    );
+
+  const monthlyVaultReturned = (vaultHistory || [])
+    .filter(transaction => transaction.type === "return")
+    .reduce(
+      (sum, transaction) => sum + transaction.amount,
+      0
+    );
 
   return (
     <>
@@ -309,6 +542,8 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                               className="flex-1 bg-[#F44336] hover:bg-[#D32F2F] text-white"
                               onClick={() => {
                                 setSelectedGoalId(goal.id);
+                                setFundAmount("");
+                                setWithdrawalPurpose("");
                                 setIsWithdrawingFunds(true);
                               }}
                               disabled={goal.currentAmount <= 0}
@@ -481,6 +716,192 @@ const VaultPage = ({ userId }: VaultPageProps) => {
           </Card>
         </div>
 
+                {/* Monthly Vault Transaction History */}
+        <Card className="bg-[#1E1E1E] border-[#2D2D2D] mb-6">
+          <CardHeader className="p-4 md:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="min-w-0">
+                <CardTitle className="text-white text-lg md:text-xl font-semibold flex items-center gap-2">
+                  <History className="h-5 w-5 text-[#FFD700] shrink-0" />
+                  Vault Transaction History
+                </CardTitle>
+
+                <CardDescription className="text-[#CCCCCC] mt-1">
+                  Track monthly contributions, withdrawals
+                  and returned funds
+                </CardDescription>
+              </div>
+
+              <Input
+                type="month"
+                aria-label="Select transaction history month"
+                value={historyMonth}
+                min="1900-01"
+                max="9999-12"
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setHistoryMonth(e.target.value);
+                  }
+                }}
+                className="bg-[#2D2D2D] border-[#444] text-white w-full sm:w-44 shrink-0"
+              />
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-4 md:p-6 pt-0 md:pt-0">
+
+            {isHistoryLoading ? (
+              <div className="space-y-3 animate-pulse">
+                {[1, 2, 3].map(index => (
+                  <div
+                    key={index}
+                    className="h-16 bg-[#2D2D2D] rounded-lg"
+                  />
+                ))}
+              </div>
+            ) : isHistoryError ? (
+              <div className="text-center py-8">
+                <p className="text-[#CCCCCC] text-sm mb-3">
+                  Unable to load Vault transaction history.
+                </p>
+
+                <Button
+                  variant="outline"
+                  className="bg-[#2D2D2D] border-[#444] text-white hover:bg-[#3D3D3D]"
+                  onClick={() => refetchHistory()}
+                >
+                  Try Again
+                </Button>
+              </div>
+            ) : (
+              <>
+                {/* Monthly transaction totals */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+
+                  <div className="bg-[#2D2D2D] rounded-lg p-4">
+                    <p className="text-[#CCCCCC] text-xs mb-2">
+                      Funds Added
+                    </p>
+
+                    <p className="text-[#4CAF50] font-mono font-semibold text-lg break-all">
+                      {formatCurrency(monthlyVaultAdded)}
+                    </p>
+                  </div>
+
+                  <div className="bg-[#2D2D2D] rounded-lg p-4">
+                    <p className="text-[#CCCCCC] text-xs mb-2">
+                      Vault Expenses
+                    </p>
+
+                    <p className="text-[#F44336] font-mono font-semibold text-lg break-all">
+                      {formatCurrency(monthlyVaultExpenses)}
+                    </p>
+                  </div>
+
+                  <div className="bg-[#2D2D2D] rounded-lg p-4">
+                    <p className="text-[#CCCCCC] text-xs mb-2">
+                      Returned to Savings
+                    </p>
+
+                    <p className="text-[#2196F3] font-mono font-semibold text-lg break-all">
+                      {formatCurrency(monthlyVaultReturned)}
+                    </p>
+                  </div>
+
+                </div>
+
+                {vaultHistory && vaultHistory.length > 0 ? (
+                  <div className="space-y-3">
+                    {vaultHistory.map(transaction => {
+                      const isAddition =
+                        transaction.type === "addition";
+
+                      const isReturn =
+                        transaction.type === "return";
+
+                      const transactionColor = isAddition
+                        ? "text-[#4CAF50]"
+                        : isReturn
+                          ? "text-[#2196F3]"
+                          : "text-[#F44336]";
+
+                      return (
+                        <div
+                          key={transaction.id}
+                          className="bg-[#2D2D2D] border border-[#444] rounded-lg p-3 md:p-4"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+
+                            <div className="flex items-start gap-3 min-w-0 flex-1">
+
+                              <div className={`bg-[#1E1E1E] rounded-full p-2 shrink-0 ${transactionColor}`}>
+                                {isAddition ? (
+                                  <ArrowUp className="h-4 w-4" />
+                                ) : (
+                                  <ArrowDown className="h-4 w-4" />
+                                )}
+                              </div>
+
+                              <div className="min-w-0">
+                                <p className="text-white font-medium text-sm break-words">
+                                  {transaction.goalName}
+                                </p>
+
+                                <p className={`text-xs mt-1 ${transactionColor}`}>
+                                  {getTransactionLabel(
+                                    transaction.type
+                                  )}
+                                </p>
+
+                                {transaction.purpose && (
+                                  <p className="text-[#CCCCCC] text-xs mt-2 break-words">
+                                    Purpose: {transaction.purpose}
+                                  </p>
+                                )}
+
+                                <p className="text-[#999999] text-xs mt-2">
+                                  {formatTransactionDate(
+                                    transaction.date
+                                  )}
+                                </p>
+                              </div>
+
+                            </div>
+
+                            <span className={`font-mono font-semibold text-sm text-right max-w-[45%] break-all ${transactionColor}`}>
+                              {isAddition ? "+" : "-"}
+                              {formatCurrency(
+                                transaction.amount
+                              )}
+                            </span>
+
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-center py-10">
+                    <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#2D2D2D] mb-4">
+                      <History className="h-6 w-6 text-[#FFD700]" />
+                    </div>
+
+                    <h3 className="text-white font-medium mb-2">
+                      No Vault transactions
+                    </h3>
+
+                    <p className="text-[#999999] text-sm">
+                      No Vault transactions were recorded
+                      for the selected month.
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+
+          </CardContent>
+        </Card>
+
         <Card className="bg-[#1E1E1E] border-[#2D2D2D] mb-6">
           <CardHeader>
             <CardTitle className="text-white text-xl font-semibold">Goal Setting Tips</CardTitle>
@@ -567,8 +988,10 @@ const VaultPage = ({ userId }: VaultPageProps) => {
 
       {/* Add Funds Dialog */}
       <Dialog 
-        open={isAddingFunds} 
+        open={isAddingFunds}
         onOpenChange={(open) => {
+          if (addFundsMutation.isPending) return;
+
           if (!open) {
             setIsAddingFunds(false);
             setSelectedGoalId(null);
@@ -580,7 +1003,8 @@ const VaultPage = ({ userId }: VaultPageProps) => {
           <DialogHeader>
             <DialogTitle>Add Funds to Goal</DialogTitle>
             <DialogDescription className="text-[#CCCCCC]">
-              Contribute money to your savings goal
+              Add money to your savings goal from your available
+              Monthly Savings for the current month.
             </DialogDescription>
           </DialogHeader>
           
@@ -590,9 +1014,12 @@ const VaultPage = ({ userId }: VaultPageProps) => {
               <Input
                 id="fund-amount"
                 type="number"
+                min="0.01"
+                step="0.01"
                 placeholder="Enter amount to add"
                 value={fundAmount}
                 onChange={(e) => setFundAmount(e.target.value)}
+                disabled={addFundsMutation.isPending}
                 className="bg-[#2D2D2D] border-[#444] text-white"
               />
             </div>
@@ -629,6 +1056,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                 setSelectedGoalId(null);
                 setFundAmount("");
               }}
+              disabled={addFundsMutation.isPending}
               className="bg-transparent border-[#444] text-[#CCCCCC] hover:bg-[#2D2D2D] hover:text-white"
             >
               Cancel
@@ -646,12 +1074,15 @@ const VaultPage = ({ userId }: VaultPageProps) => {
 
       {/* Withdraw Funds Dialog */}
       <Dialog 
-        open={isWithdrawingFunds} 
+        open={isWithdrawingFunds}
         onOpenChange={(open) => {
+          if (withdrawFundsMutation.isPending) return;
+
           if (!open) {
             setIsWithdrawingFunds(false);
             setSelectedGoalId(null);
             setFundAmount("");
+            setWithdrawalPurpose("");
           }
         }}
       >
@@ -659,7 +1090,9 @@ const VaultPage = ({ userId }: VaultPageProps) => {
           <DialogHeader>
             <DialogTitle>Withdraw Funds from Goal</DialogTitle>
             <DialogDescription className="text-[#CCCCCC]">
-              Withdraw money from your savings goal
+              Withdraw money from your savings goal.
+              This amount will be recorded as an expense without
+              deducting it again from your Monthly Savings.
             </DialogDescription>
           </DialogHeader>
           
@@ -669,11 +1102,33 @@ const VaultPage = ({ userId }: VaultPageProps) => {
               <Input
                 id="withdraw-amount"
                 type="number"
+                min="0.01"
+                step="0.01"
                 placeholder="Enter amount to withdraw"
                 value={fundAmount}
                 onChange={(e) => setFundAmount(e.target.value)}
+                disabled={withdrawFundsMutation.isPending}
                 className="bg-[#2D2D2D] border-[#444] text-white"
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="withdrawal-purpose">
+                Purpose (Optional)
+              </Label>
+              <Input
+                id="withdrawal-purpose"
+                type="text"
+                placeholder="e.g. Travel booking, medical expenses"
+                value={withdrawalPurpose}
+                onChange={(e) => setWithdrawalPurpose(e.target.value)}
+                disabled={withdrawFundsMutation.isPending}
+                className="bg-[#2D2D2D] border-[#444] text-white"
+              />
+              <p className="text-xs text-[#999999]">
+                This purpose will appear in your Vault transaction
+                history and expense records.
+              </p>
             </div>
 
             {selectedGoalId && goals && (
@@ -701,7 +1156,9 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                 setIsWithdrawingFunds(false);
                 setSelectedGoalId(null);
                 setFundAmount("");
+                setWithdrawalPurpose("");
               }}
+              disabled={withdrawFundsMutation.isPending}
               className="bg-transparent border-[#444] text-[#CCCCCC] hover:bg-[#2D2D2D] hover:text-white"
             >
               Cancel
@@ -718,25 +1175,113 @@ const VaultPage = ({ userId }: VaultPageProps) => {
       </Dialog>
 
       {/* Delete Goal Confirmation Dialog */}
-      <AlertDialog open={!!deletingGoalId} onOpenChange={(open) => !open && setDeletingGoalId(null)}>
-        <AlertDialogContent className="bg-[#1E1E1E] border-[#2D2D2D] text-white">
+      <AlertDialog
+        open={deletingGoalId !== null}
+        onOpenChange={(open) => {
+          if (deleteGoalMutation.isPending) return;
+
+          if (!open) {
+            setDeletingGoalId(null);
+          }
+        }}
+      >
+        <AlertDialogContent className="bg-[#1E1E1E] border-[#2D2D2D] text-white max-w-md max-h-[90dvh] overflow-y-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Goal?</AlertDialogTitle>
+
             <AlertDialogDescription className="text-[#CCCCCC]">
-              Are you sure you want to delete this goal? Any funds in this goal will be lost.
-              This action cannot be undone.
+              {deletingGoalBalance > 0
+                ? "Choose what should happen to the remaining funds before deleting this goal."
+                : "Are you sure you want to delete this goal? This action cannot be undone."}
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {deletingGoal && (
+            <div className="bg-[#2D2D2D] rounded-lg p-4 space-y-2">
+              <div className="flex justify-between gap-3 text-sm">
+                <span className="text-[#CCCCCC]">Goal:</span>
+                <span className="text-white font-medium text-right break-words min-w-0">
+                  {deletingGoal.name}
+                </span>
+              </div>
+
+              <div className="flex justify-between gap-3 text-sm">
+                <span className="text-[#CCCCCC]">
+                  Remaining Balance:
+                </span>
+                <span className="text-[#FFD700] font-mono font-semibold">
+                  {formatCurrency(deletingGoalBalance)}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {deletingGoalBalance > 0 && (
+            <div className="space-y-3">
+              <Button
+                type="button"
+                className="w-full bg-[#4CAF50] hover:bg-[#3D9140] text-white h-auto py-3 whitespace-normal"
+                onClick={() => handleDeleteGoal("return")}
+                disabled={deleteGoalMutation.isPending}
+              >
+                Return to Monthly Savings
+              </Button>
+
+              <p className="text-xs text-[#999999]">
+                Return the remaining balance to your available
+                Monthly Savings for the current month.
+              </p>
+
+              <Button
+                type="button"
+                className="w-full bg-[#F44336] hover:bg-[#D32F2F] text-white h-auto py-3 whitespace-normal"
+                onClick={() => handleDeleteGoal("expense")}
+                disabled={deleteGoalMutation.isPending}
+              >
+                Record as Expense
+              </Button>
+
+              <p className="text-xs text-[#999999]">
+                Record the remaining balance as an expense without
+                deducting it again from Monthly Savings.
+              </p>
+            </div>
+          )}
+
+          <p className="text-xs text-[#999999]">
+            The goal will be permanently deleted, but its existing
+            Vault transaction history will be preserved.
+          </p>
+
+          {deleteGoalMutation.isPending && (
+            <p
+              role="status"
+              className="text-sm text-[#FFD700] text-center"
+            >
+              Processing...
+            </p>
+          )}
+
           <AlertDialogFooter>
-            <AlertDialogCancel className="bg-[#2D2D2D] text-white hover:bg-[#3D3D3D] border-[#444]">
+            <AlertDialogCancel
+              className="bg-[#2D2D2D] text-white hover:bg-[#3D3D3D] border-[#444]"
+              disabled={deleteGoalMutation.isPending}
+            >
               Cancel
             </AlertDialogCancel>
-            <AlertDialogAction 
-              className="bg-[#F44336] text-white hover:bg-red-800"
-              onClick={handleDeleteGoal}
-            >
-              Delete
-            </AlertDialogAction>
+
+            {deletingGoalBalance <= 0 && (
+              <Button
+                type="button"
+                className="bg-[#F44336] text-white hover:bg-red-800"
+                onClick={() => handleDeleteGoal()}
+                disabled={
+                  deleteGoalMutation.isPending || !deletingGoal
+                }
+              >
+                Delete Goal
+              </Button>
+            )}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
