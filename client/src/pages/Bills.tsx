@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import DateSelector from "@/components/DateSelector";
+import { notifyFinancialDataChanged } from "@/lib/eventUtils";
 import { 
   Dialog, 
   DialogContent, 
@@ -59,10 +60,49 @@ const BillsPage = ({ userId }: BillsPageProps) => {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingBill, setEditingBill] = useState<Bill | null>(null);
   const [deletingBillId, setDeletingBillId] = useState<number | null>(null);
-  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  // Current financial period in Indian Standard Time
+  const istNow = new Date(
+    Date.now() + 330 * 60 * 1000
+  );
+
+  const [selectedMonth, setSelectedMonth] =
+    useState<number>(istNow.getUTCMonth());
+
+  const [selectedYear, setSelectedYear] =
+    useState<number>(istNow.getUTCFullYear());
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  const refreshFinancialData = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["/api/bills"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/bills/upcoming"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/dashboard/summary"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/transactions"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/transactions/recent"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/expenses"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/expenses/summary"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/savings"]
+      })
+    ]);
+
+    notifyFinancialDataChanged();
+  };
   
   // Handle date change from DateSelector
   const handleDateChange = (month: number, year: number) => {
@@ -120,17 +160,15 @@ const BillsPage = ({ userId }: BillsPageProps) => {
         null
       );
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      await refreshFinancialData();
+
       toast({
         title: "Bill deleted",
         description: "The bill record has been removed successfully.",
         variant: "default",
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/bills'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/bills/upcoming'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/summary'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/transactions/recent'] });
+
       setDeletingBillId(null);
     },
     onError: (error) => {
@@ -151,17 +189,14 @@ const BillsPage = ({ userId }: BillsPageProps) => {
         null
       );
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      await refreshFinancialData();
+
       toast({
         title: "Bill marked as paid",
         description: "The bill has been marked as paid successfully.",
         variant: "default",
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/bills'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/bills/upcoming'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/summary'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/transactions/recent'] });
     },
     onError: (error) => {
       toast({
@@ -756,12 +791,11 @@ const BillsPage = ({ userId }: BillsPageProps) => {
           <BillForm 
             userId={userId}
             bill={editingBill}
-            onSuccess={() => {
+            onSuccess={async () => {
               setShowAddForm(false);
               setEditingBill(null);
-              queryClient.invalidateQueries({ queryKey: ['/api/bills'] });
-              queryClient.invalidateQueries({ queryKey: ['/api/bills/upcoming'] });
-              queryClient.invalidateQueries({ queryKey: ['/api/dashboard/summary'] });
+
+              await refreshFinancialData();
             }}
           />
         </DialogContent>
