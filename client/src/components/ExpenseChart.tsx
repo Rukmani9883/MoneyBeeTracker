@@ -14,12 +14,18 @@ import {
   ReferenceLine
 } from "recharts";
 import { formatCurrency } from "@/lib/utils";
+import { Expense } from "@shared/schema";
 
 interface ExpenseChartProps {
   userId: number;
   month: number;
   year: number;
 }
+
+type ExpenseWithSource = Expense & {
+  isBillPayment?: boolean;
+  isVaultExpense?: boolean;
+};
 
 interface ExpenseData {
   name: string;
@@ -32,8 +38,13 @@ const ExpenseChart = ({ userId, month, year }: ExpenseChartProps) => {
   const [chartData, setChartData] = useState<ExpenseData[]>([]);
   const prefersReducedMotion = useReducedMotion();
   
-  // Get regular expenses and paid bills by category
-  const { data: expenses, isLoading } = useQuery({
+  // Get regular expenses, paid bills and Vault expenses
+  const {
+    data: expenses,
+    isLoading,
+    isError,
+    refetch
+  } = useQuery<ExpenseWithSource[]>({
     queryKey: ['/api/expenses', userId, month, year, 'with-bills'],
     queryFn: async () => {
       const apiMonth = month + 1;
@@ -51,18 +62,23 @@ const ExpenseChart = ({ userId, month, year }: ExpenseChartProps) => {
   useEffect(() => {
     if (expenses && expenses.length > 0) {
       // Group expenses by category
-      const categoryData: { [key: string]: number } = {};
-      
-      expenses.forEach((expense: any) => {
-        if (categoryData[expense.category]) {
-          categoryData[expense.category] += expense.amount;
-        } else {
-          categoryData[expense.category] = expense.amount;
-        }
+      const categoryData = new Map<string, number>();
+
+      expenses.forEach((expense) => {
+        const category = expense.isVaultExpense
+          ? "Vault"
+          : expense.category || "Other";
+
+        const existing = categoryData.get(category) || 0;
+
+        categoryData.set(
+          category,
+          existing + expense.amount
+        );
       });
       
       // Sort categories by amount (highest to lowest)
-      const sortedCategories = Object.entries(categoryData)
+      const sortedCategories = Array.from(categoryData.entries())
         .sort((a, b) => b[1] - a[1]);
       
       // Calculate running total for waterfall chart
@@ -125,6 +141,24 @@ const ExpenseChart = ({ userId, month, year }: ExpenseChartProps) => {
         {isLoading ? (
           <div className="flex justify-center items-center h-64">
             <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#FFD700]"></div>
+          </div>
+        ) : isError ? (
+          <div className="flex flex-col justify-center items-center h-64 text-center gap-3">
+            <p className="text-[#F44336] text-base font-medium">
+              Unable to load expense data
+            </p>
+
+            <p className="text-[#999999] text-sm">
+              Please try again to refresh your spending breakdown.
+            </p>
+
+            <button
+              type="button"
+              className="px-4 py-2 rounded-md border border-[#FFD700] text-[#FFD700] hover:bg-[#2D2D2D] text-sm"
+              onClick={() => refetch()}
+            >
+              Try Again
+            </button>
           </div>
         ) : chartData.length > 0 ? (
           <ResponsiveContainer width="100%" height={300}>
