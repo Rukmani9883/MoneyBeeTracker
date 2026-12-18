@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import DateSelector from "@/components/DateSelector";
+import { notifyFinancialDataChanged } from "@/lib/eventUtils";
 import { 
   Dialog, 
   DialogContent, 
@@ -55,10 +56,55 @@ const DebtPage = ({ userId }: DebtPageProps) => {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingDebt, setEditingDebt] = useState<Debt | null>(null);
   const [deletingDebtId, setDeletingDebtId] = useState<number | null>(null);
-  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  // Current financial period in Indian Standard Time
+  const istNow = new Date(
+    Date.now() + 330 * 60 * 1000
+  );
+
+  const [selectedMonth, setSelectedMonth] =
+    useState<number>(istNow.getUTCMonth());
+
+  const [selectedYear, setSelectedYear] =
+    useState<number>(istNow.getUTCFullYear());
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  const refreshFinancialData = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["/api/debts"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/debts/owed-by-user"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/debts/owed-to-user"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/dashboard/summary"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/transactions"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/transactions/recent"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/incomes"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/expenses"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/expenses/summary"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/savings"]
+      })
+    ]);
+
+    notifyFinancialDataChanged();
+  };
 
   // Get "You Owe" debts 
   const { data: youOweData, isLoading: isLoadingYouOwe } = useQuery<{debts: Debt[], total: number}>({
@@ -113,19 +159,15 @@ const DebtPage = ({ userId }: DebtPageProps) => {
         null
       );
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      await refreshFinancialData();
+
       toast({
         title: "Debt deleted",
         description: "The debt record has been removed successfully.",
         variant: "default",
       });
-      // Invalidate all debt-related queries
-      queryClient.invalidateQueries({ queryKey: ['/api/debts'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/debts/owed-by-user'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/debts/owed-to-user'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/summary'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/transactions/recent'] });
+
       setDeletingDebtId(null);
     },
     onError: (error) => {
@@ -846,11 +888,11 @@ const DebtPage = ({ userId }: DebtPageProps) => {
             userId={userId}
             debt={editingDebt}
             debtType={activeTab === "you-owe" ? "owned" : "owed"}
-            onSuccess={() => {
+            onSuccess={async () => {
               setShowAddForm(false);
               setEditingDebt(null);
-              queryClient.invalidateQueries({ queryKey: ['/api/debts'] });
-              queryClient.invalidateQueries({ queryKey: ['/api/dashboard/summary'] });
+
+              await refreshFinancialData();
             }}
           />
         </DialogContent>
