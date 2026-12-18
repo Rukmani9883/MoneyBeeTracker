@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { 
   Select,
   SelectContent, 
@@ -13,9 +13,13 @@ interface DateSelectorProps {
 }
 
 const DateSelector = ({ onDateChange, className = '' }: DateSelectorProps) => {
-  const currentDate = new Date();
-  const currentMonth = currentDate.getMonth();
-  const currentYear = currentDate.getFullYear();
+  // Current financial period in Indian Standard Time
+  const currentDate = new Date(
+    Date.now() + 330 * 60 * 1000
+  );
+
+  const currentMonth = currentDate.getUTCMonth();
+  const currentYear = currentDate.getUTCFullYear();
   
   const [selectedMonth, setSelectedMonth] = useState<number>(currentMonth);
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
@@ -39,15 +43,27 @@ const DateSelector = ({ onDateChange, className = '' }: DateSelectorProps) => {
   // Generate array of years (3 years back and 3 years ahead)
   const years = Array.from({ length: 7 }, (_, i) => currentYear - 3 + i);
   
-  useEffect(() => {
-    onDateChange(selectedMonth, selectedYear);
-  }, [selectedMonth, selectedYear, onDateChange]);
+  // Notify the parent when the user changes the month
+  const handleMonthChange = (value: string) => {
+    const month = Number(value);
+
+    setSelectedMonth(month);
+    onDateChange(month, selectedYear);
+  };
+
+  // Notify the parent when the user changes the year
+  const handleYearChange = (value: string) => {
+    const year = Number(value);
+
+    setSelectedYear(year);
+    onDateChange(selectedMonth, year);
+  };
   
   return (
     <div className={`flex items-center gap-2 w-full md:w-auto ${className}`}>
       <Select
         value={selectedMonth.toString()}
-        onValueChange={(value) => setSelectedMonth(parseInt(value))}
+        onValueChange={handleMonthChange}
       >
         <SelectTrigger className="flex-[3] min-w-0 md:flex-none md:w-[140px] bg-[#292929] md:bg-[#1E1E1E]">
           <SelectValue placeholder="Month" />
@@ -63,7 +79,7 @@ const DateSelector = ({ onDateChange, className = '' }: DateSelectorProps) => {
       
       <Select
         value={selectedYear.toString()}
-        onValueChange={(value) => setSelectedYear(parseInt(value))}
+        onValueChange={handleYearChange}
       >
         <SelectTrigger className="flex-[2] min-w-0 md:flex-none md:w-[100px] bg-[#292929] md:bg-[#1E1E1E]">
           <SelectValue placeholder="Year" />
