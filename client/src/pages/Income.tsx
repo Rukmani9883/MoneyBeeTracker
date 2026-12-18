@@ -19,6 +19,7 @@ import {
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import TransactionForm from "@/components/TransactionForm";
 import DateSelector from "@/components/DateSelector";
+import { notifyFinancialDataChanged } from "@/lib/eventUtils";
 import { useAnimation } from "@/components/animations/AnimationProvider";
 import { 
   Dialog, 
@@ -50,14 +51,49 @@ const IncomePage = ({ userId }: IncomePageProps) => {
   const [editingIncome, setEditingIncome] = useState<Income | null>(null);
   const [deletingIncomeId, setDeletingIncomeId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState("all");
-  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth());
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  // Current financial period in Indian Standard Time
+  const istNow = new Date(
+    Date.now() + 330 * 60 * 1000
+  );
+
+  const [selectedMonth, setSelectedMonth] =
+    useState<number>(istNow.getUTCMonth());
+
+  const [selectedYear, setSelectedYear] =
+    useState<number>(istNow.getUTCFullYear());
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { showAnimation } = useAnimation();
 
-  const { data: incomes, isLoading, refetch } = useQuery<Income[]>({
-    queryKey: ['/api/incomes', selectedMonth, selectedYear],
+  const refreshFinancialData = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["/api/incomes"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/dashboard/summary"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/transactions"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/transactions/recent"]
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["/api/savings"]
+      })
+    ]);
+
+    notifyFinancialDataChanged();
+  };
+
+  const { data: incomes, isLoading } = useQuery<Income[]>({
+    queryKey: [
+      '/api/incomes',
+      userId,
+      selectedMonth,
+      selectedYear
+    ],
     queryFn: async () => {
       // For JavaScript, months are 0-based (0 = January, 11 = December)
       // But the API expects 1-based months, so we add 1 to selectedMonth
@@ -81,26 +117,21 @@ const IncomePage = ({ userId }: IncomePageProps) => {
         method: 'DELETE'
       });
     },
-    onSuccess: (_data, income) => {
+    onSuccess: async (_data, income) => {
       toast({
         title: "Income deleted",
         description: "The income has been removed successfully.",
         variant: "default",
       });
-      
+
       // Show delete animation with the amount
       showAnimation({
         type: 'delete',
         amount: income.amount,
         duration: 2000
       });
-      
-      refetch();
-      // Invalidate all related queries to ensure UI is in sync with database
-      queryClient.invalidateQueries({ queryKey: ['/api/incomes'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/dashboard/summary'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/transactions'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/transactions/recent'] });
+
+      await refreshFinancialData();
     },
     onError: (error: any) => {
       toast({
@@ -138,11 +169,17 @@ const IncomePage = ({ userId }: IncomePageProps) => {
   const COLORS = ['#4CAF50', '#2196F3', '#FFD700', '#FF9800', '#9C27B0'];
 
   const handleDeleteConfirm = () => {
+    if (deleteIncomeMutation.isPending) return;
+
     if (deletingIncomeId && incomes) {
-      const incomeToDelete = incomes.find(income => income.id === deletingIncomeId);
+      const incomeToDelete = incomes.find(
+        income => income.id === deletingIncomeId
+      );
+
       if (incomeToDelete) {
         deleteIncomeMutation.mutate(incomeToDelete);
       }
+
       setDeletingIncomeId(null);
     }
   };
@@ -672,20 +709,11 @@ const IncomePage = ({ userId }: IncomePageProps) => {
             userId={userId}
             type="income"
             existingTransaction={editingIncome}
-            onSuccess={() => {
+            onSuccess={async () => {
               setShowAddForm(false);
               setEditingIncome(null);
-              
-              // Refresh all related data
-              refetch();
-              queryClient.invalidateQueries({ queryKey: ['/api/incomes'] });
-              queryClient.invalidateQueries({ queryKey: ['/api/dashboard/summary'] });
-              queryClient.invalidateQueries({ queryKey: ['/api/transactions/recent'] });
-              
-              // Force an immediate refetch for fresh data
-              setTimeout(() => {
-                refetch();
-              }, 500);
+
+              await refreshFinancialData();
             }}
           />
         </DialogContent>
