@@ -1540,31 +1540,126 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get(`${api}/transactions/monthly`, async (req: Request, res: Response) => {
     try {
       const userId = req.session.userId!;
-      const month = parseInt(req.query.month as string);
-      const year = parseInt(req.query.year as string);
-      const limit = parseInt(req.query.limit as string) || 10;
-      
-      if (isNaN(userId) || isNaN(month) || isNaN(year)) {
-        return res.status(400).json({ message: "Invalid parameters" });
+      const month = Number(req.query.month);
+      const year = Number(req.query.year);
+
+      const limit = req.query.limit !== undefined
+        ? Number(req.query.limit)
+        : 10;
+
+      // Validate financial period and transaction limit
+      if (
+        !Number.isInteger(month) ||
+        month < 1 ||
+        month > 12 ||
+        !Number.isInteger(year) ||
+        year < 1900 ||
+        year > 9999 ||
+        !Number.isInteger(limit) ||
+        limit < 1 ||
+        limit > 1000
+      ) {
+        return res.status(400).json({
+          message: "Invalid month, year or transaction limit"
+        });
       }
-      
-      const transactions = await storage.getMonthlyTransactions(userId, month, year);
-   
-      // Sort transactions by date before applying the limit
-      const limitedTransactions = transactions
+
+      // Retrieve existing transactions and Vault history
+      const [transactions, vaultHistory] = await Promise.all([
+        storage.getMonthlyTransactions(
+          userId, month, year
+        ),
+        storage.getMonthlyVaultTransactions(
+          userId, month, year
+        )
+      ]);
+
+      // Convert Vault history into display-only transactions
+      const vaultDisplayTransactions = vaultHistory
+        .filter(transaction =>
+          transaction.type === "addition" ||
+          transaction.type === "withdrawal" ||
+          transaction.type === "return" ||
+          transaction.type === "deletion_expense"
+        )
+        .map(transaction => {
+          const isExpense =
+            transaction.type === "withdrawal" ||
+            transaction.type === "deletion_expense";
+
+          let description = transaction.goalName;
+
+          switch (transaction.type) {
+            case "addition":
+              description =
+                `Vault contribution: ${transaction.goalName}`;
+              break;
+
+            case "withdrawal":
+              description = transaction.purpose?.trim()
+                ? `${transaction.goalName}: ${transaction.purpose.trim()}`
+                : `Vault withdrawal: ${transaction.goalName}`;
+              break;
+
+            case "return":
+              description =
+                `Returned to savings: ${transaction.goalName}`;
+              break;
+
+            case "deletion_expense":
+              description =
+                `Goal deletion expense: ${transaction.goalName}`;
+              break;
+          }
+
+          return {
+            id: -transaction.id,
+            userId: transaction.userId,
+            type: isExpense ? "expense" : "transfer",
+            amount: transaction.amount,
+            category: "Vault",
+            description,
+            date: transaction.date,
+            isVaultTransaction: true,
+            vaultTransactionType: transaction.type,
+            goalId: transaction.goalId,
+            goalName: transaction.goalName,
+            purpose: transaction.purpose
+          };
+        });
+
+      // Combine existing transactions and Vault activity
+      const combinedTransactions = [
+        ...transactions.map(transaction => ({
+          ...transaction,
+          isVaultTransaction: false,
+          vaultTransactionType: null
+        })),
+        ...vaultDisplayTransactions
+      ];
+
+      // Sort all transaction sources before applying the limit
+      const limitedTransactions = combinedTransactions
         .sort((a, b) => {
           const dateDifference =
             new Date(b.date).getTime() -
             new Date(a.date).getTime();
-      
+
           return dateDifference || b.id - a.id;
         })
         .slice(0, limit);
-      
-      res.status(200).json(limitedTransactions);
+
+      return res.status(200).json(limitedTransactions);
+
     } catch (error) {
-      console.error("Error fetching monthly transactions:", error);
-      res.status(400).json({ message: "Error fetching monthly transactions" });
+      console.error(
+        "Error fetching monthly transactions:",
+        error
+      );
+
+      return res.status(500).json({
+        message: "Error fetching monthly transactions"
+      });
     }
   });
 
