@@ -2,8 +2,26 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
-    const text = (await res.text()) || res.statusText;
-    throw new Error(`${res.status}: ${text}`);
+    const responseText = await res.text();
+
+    let message =
+      responseText ||
+      res.statusText ||
+      "Request failed";
+
+    try {
+      const errorData = JSON.parse(responseText);
+
+      if (typeof errorData?.message === "string") {
+        message = errorData.message;
+      } else if (typeof errorData?.error === "string") {
+        message = errorData.error;
+      }
+    } catch {
+      // Preserve the original message for non-JSON responses
+    }
+
+    throw new Error(`${res.status}: ${message}`);
   }
 }
 
@@ -56,12 +74,6 @@ export async function apiRequest<T = any>(
     const res = await fetch(url, fetchOptions);
     await throwIfResNotOk(res);
     
-    // For 204 No Content responses (common with DELETE operations), return empty object
-    if (res.status === 204) {
-      console.log(`204 No Content response received for ${method} ${url}`);
-      return {} as T;
-    }
-    
     // Automatically invalidate related query caches based on the URL
     if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
       const endpoint = url.split('?')[0];
@@ -74,11 +86,30 @@ export async function apiRequest<T = any>(
       // Always invalidate dashboard summary when modifying data
       await queryClient.invalidateQueries({ queryKey: ['/api/dashboard/summary'] });
       
-      // Invalidate the recent transactions if adding a transaction
-      if (endpoint.includes('/transactions') || 
-          endpoint.includes('/incomes') || 
-          endpoint.includes('/expenses')) {
-        await queryClient.invalidateQueries({ queryKey: ['/api/transactions/recent'] });
+      // Refresh transaction history after financial modifications
+      if (
+        endpoint.startsWith('/api/transactions') ||
+        endpoint.startsWith('/api/incomes') ||
+        endpoint.startsWith('/api/expenses') ||
+        endpoint.startsWith('/api/bills') ||
+        endpoint.startsWith('/api/debts') ||
+        endpoint.startsWith('/api/vault-goals') ||
+        endpoint.startsWith('/api/vault-transactions')
+      ) {
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: ['/api/transactions']
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ['/api/transactions/recent']
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ['/api/transactions/monthly']
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ['/api/vault-transactions']
+          })
+        ]);
       }
     }
     
@@ -123,9 +154,7 @@ export const getQueryFn: <T>(options: {
       }
 
       await throwIfResNotOk(res);
-      const data = await res.json();
-      console.log(`Data received for ${queryKey[0]}:`, data);
-      return data;
+      return await res.json();
     } catch (error) {
       console.error(`Error fetching ${queryKey[0]}:`, error);
       throw error;
