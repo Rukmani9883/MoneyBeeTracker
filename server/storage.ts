@@ -1992,11 +1992,21 @@ export class DatabaseStorage implements IStorage {
       .orderBy(bills.dueDate);
   }
   
-  async getBillsForMonth(userId: number, month: number, year: number): Promise<Bill[]> {
-    // Create date range for the specified month
-    const startDate = new Date(year, month - 1, 1); // Month is 0-indexed in JS Date
-    const endDate = new Date(year, month, 0); // Last day of the month
-    
+  async getBillsForMonth(
+    userId: number,
+    month: number,
+    year: number
+  ): Promise<Bill[]> {
+    const IST_OFFSET = 330 * 60 * 1000;
+
+    const startDate = new Date(
+      Date.UTC(year, month - 1, 1) - IST_OFFSET
+    );
+
+    const endDate = new Date(
+      Date.UTC(year, month, 1) - IST_OFFSET
+    );
+
     return db
       .select()
       .from(bills)
@@ -2004,7 +2014,7 @@ export class DatabaseStorage implements IStorage {
         and(
           eq(bills.userId, userId),
           gte(bills.dueDate, startDate),
-          lte(bills.dueDate, endDate)
+          lt(bills.dueDate, endDate)
         )
       )
       .orderBy(asc(bills.dueDate));
@@ -2112,6 +2122,17 @@ export class DatabaseStorage implements IStorage {
       // Delete all user data in a transaction
       // Starting with transactions first to avoid foreign key issues
       await db.transaction(async (tx) => {
+        // Serialize account reset with Vault balance operations
+        const [user] = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.id, userId))
+          .for("update");
+
+        if (!user) {
+          throw new Error("User not found");
+        }
+
         // Delete in specific order to prevent constraint issues
         console.log(`Deleting Vault transactions for user ${userId}`);
         await tx
