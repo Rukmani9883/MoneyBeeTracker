@@ -13,7 +13,7 @@ export const notifyFinancialDataChanged = (): void => {
  * Debounced version of the notification function to prevent too many refreshes
  * when multiple operations happen in quick succession.
  */
-let debounceTimeout: NodeJS.Timeout | null = null;
+let debounceTimeout: ReturnType<typeof setTimeout> | null = null;
 export const debouncedNotifyFinancialDataChanged = (delay: number = 300): void => {
   if (debounceTimeout) {
     clearTimeout(debounceTimeout);
