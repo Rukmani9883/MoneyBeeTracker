@@ -5,7 +5,7 @@ import Header from "@/components/Header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { VaultGoal, VaultTransaction } from "@shared/schema";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, getUserFriendlyErrorMessage } from "@/lib/queryClient";
 import { formatCurrency, formatDateRelative } from "@/lib/utils";
 import ProgressBar from "@/components/ProgressBar";
 import { useToast } from "@/hooks/use-toast";
@@ -187,7 +187,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
     onError: (error) => {
       toast({
         title: "Unable to add funds",
-        description: error.message,
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive",
       });
     },
@@ -228,7 +228,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
     onError: (error) => {
       toast({
         title: "Unable to withdraw funds",
-        description: error.message,
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive",
       });
     },
@@ -268,7 +268,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
     onError: (error) => {
       toast({
         title: "Unable to delete goal",
-        description: error.message,
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive",
       });
     },
