@@ -176,7 +176,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
       toast({
         title: "Funds added",
         description:
-          "Funds added to your goal and deducted from Monthly Savings.",
+          "Funds have been successfully added to your goal.",
         variant: "default",
       });
 
@@ -216,7 +216,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
       toast({
         title: "Funds withdrawn",
         description:
-          "Funds withdrawn from your goal and recorded as an expense.",
+          "Funds have been successfully withdrawn from your goal.",
         variant: "default",
       });
 
@@ -254,10 +254,8 @@ const VaultPage = ({ userId }: VaultPageProps) => {
 
       const description =
         variables.action === "return"
-          ? "Goal deleted and remaining funds returned to Monthly Savings."
-          : variables.action === "expense"
-            ? "Goal deleted and remaining funds recorded as an expense."
-            : "The goal has been deleted successfully.";
+          ? "Goal deleted. Your funds have been moved to Monthly Savings."
+          : "The goal has been deleted successfully.";
 
       toast({
         title: "Goal deleted",
