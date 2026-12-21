@@ -3,6 +3,7 @@ import ProgressBar from "./ProgressBar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { VaultGoal } from "@shared/schema";
 import { Plus, Sparkles } from "lucide-react";
+import { Link } from "wouter";
 import GoalForm from "./GoalForm";
 import { formatCurrency } from "@/lib/utils";
 import {
@@ -46,8 +47,23 @@ const Vault = ({
     }
   });
 
-  // Limit to top 3 goals for the dashboard view
-  const topGoals = goals?.slice(0, 3) || [];
+  // Sort goals by creation date, newest first
+  const sortedGoals = [...(goals ?? [])].sort((a, b) => {
+    const dateDifference =
+      new Date(b.createdAt).getTime() -
+      new Date(a.createdAt).getTime();
+
+    return dateDifference || b.id - a.id;
+  });
+
+  // Display only the three newest goals
+  const topGoals = sortedGoals.slice(0, 3);
+
+  // Count additional goals not displayed on the Dashboard
+  const remainingGoalsCount = Math.max(
+    0,
+    sortedGoals.length - topGoals.length
+  );
   
   // Function to refresh goals data
   const refreshGoals = useCallback(() => {
@@ -194,10 +210,17 @@ const Vault = ({
           </div>
         )}
         
-        {goals && goals.length > 3 && (
-          <button className="w-full mt-4 bg-[#2D2D2D] hover:bg-[#2D2D2D]/80 py-2 rounded-lg text-[#CCCCCC] text-sm transition-colors">
-            View All Goals
-          </button>
+        {remainingGoalsCount > 0 && (
+          <Link
+            href="/vault"
+            className="block w-full mt-3 py-2 text-center text-sm text-[#999999] hover:text-[#FFD700] transition-colors"
+            aria-label={`View ${remainingGoalsCount} additional vault ${
+              remainingGoalsCount === 1 ? "goal" : "goals"
+            }`}
+          >
+            + {remainingGoalsCount} more{" "}
+            {remainingGoalsCount === 1 ? "goal" : "goals"}
+          </Link>
         )}
       </div>
       
