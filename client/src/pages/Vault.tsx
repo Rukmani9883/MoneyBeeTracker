@@ -506,9 +506,13 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                             </Button>
                           </div>
                           
-                          <div className="flex justify-between items-center gap-2">
-                            <span className="text-[#CCCCCC]">Progress</span>
-                            <span className="text-[#CCCCCC] font-mono">{formattedCurrent} / {formattedTarget}</span>
+                          <div className="flex justify-between items-center gap-2 text-xs xl:text-sm">
+                            <span className="text-[#CCCCCC] shrink-0">
+                              Progress
+                            </span>
+                            <span className="text-[#CCCCCC] font-mono text-right whitespace-nowrap">
+                              {formattedCurrent} / {formattedTarget}
+                            </span>
                           </div>
                           
                           <ProgressBar 
