@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, getUserFriendlyErrorMessage } from "@/lib/queryClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
@@ -105,9 +105,7 @@ const GoalForm = ({ userId, onClose, onSuccess }: GoalFormProps) => {
       
       toast({
         title: "Goal Created",
-        description: goalData.currentAmount > 0
-          ? "Goal created and initial funding deducted from Monthly Savings."
-          : "Your savings goal has been created successfully.",
+        description: "Your goal has been created.",
         variant: "default",
       });
       
@@ -116,10 +114,10 @@ const GoalForm = ({ userId, onClose, onSuccess }: GoalFormProps) => {
       } else {
         onClose();
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
-        title: "Error",
-        description: `Failed to create goal: ${error.message || "Unknown error"}`,
+        title: "Unable to create goal",
+        description: getUserFriendlyErrorMessage(error),
         variant: "destructive",
       });
     } finally {
