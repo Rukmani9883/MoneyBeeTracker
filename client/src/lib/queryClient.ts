@@ -25,6 +25,20 @@ async function throwIfResNotOk(res: Response) {
   }
 }
 
+export function getUserFriendlyErrorMessage(
+  error: unknown
+): string {
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : "Something went wrong. Please try again.";
+
+  return message.replace(/^[45]\d{2}:\s*/, "").trim()
+    || "Something went wrong. Please try again.";
+}
+
 export async function apiRequest<T = any>(
   methodOrUrl: string,
   urlOrData?: any,
