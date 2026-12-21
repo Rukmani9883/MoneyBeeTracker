@@ -489,9 +489,12 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                     const formattedTarget = formatCurrency(goal.targetAmount);
                     
                     return (
-                      <Card key={goal.id} className="bg-[#2D2D2D] border-[#444]">
-                        <CardContent className="p-4">
-                          <div className="flex justify-between items-start mb-3">
+                      <Card
+                        key={goal.id}
+                        className="bg-[#2D2D2D] border-[#444] flex flex-col min-w-0"
+                      >
+                       <CardContent className="p-4 flex flex-col flex-1 min-w-0 gap-3">
+                          <div className="flex justify-between items-start gap-2">
                             <h3 className="text-white font-semibold text-lg">{goal.name}</h3>
                             <Button 
                               variant="ghost" 
@@ -503,7 +506,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                             </Button>
                           </div>
                           
-                          <div className="flex justify-between mb-2">
+                          <div className="flex justify-between items-center gap-2">
                             <span className="text-[#CCCCCC]">Progress</span>
                             <span className="text-[#CCCCCC] font-mono">{formattedCurrent} / {formattedTarget}</span>
                           </div>
@@ -516,7 +519,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                             }
                           />
                           
-                          <div className="flex justify-between text-xs mt-1 mb-4">
+                          <div className="flex justify-between gap-2 text-xs">
                             <span className="text-[#999999]">{progressPercentage}% complete</span>
                             {goal.deadline && (
                               <span className="text-[#999999]">Due: {formatDateRelative(goal.deadline)}</span>
@@ -524,10 +527,10 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                           </div>
                           
                           {goal.notes && (
-                            <p className="text-[#CCCCCC] text-sm mb-4 italic">"{goal.notes}"</p>
+                            <p className="text-[#CCCCCC] text-sm italic break-words">"{goal.notes}"</p>
                           )}
                           
-                          <div className="flex space-x-2">
+                          <div className="flex gap-2 mt-auto">
                             <Button 
                               className="flex-1 bg-[#4CAF50] hover:bg-[#3D9140] text-white"
                               onClick={() => {
