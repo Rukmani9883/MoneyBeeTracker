@@ -59,6 +59,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
   const [selectedGoalId, setSelectedGoalId] = useState<number | null>(null);
   const [fundAmount, setFundAmount] = useState("");
   const [withdrawalPurpose, setWithdrawalPurpose] = useState("");
+  const [withdrawalDestination, setWithdrawalDestination] = useState<"expense" | "return">("expense");
   const [deletingGoalId, setDeletingGoalId] = useState<number | null>(null);
     const [historyMonth, setHistoryMonth] = useState(() => {
     const now = new Date(
@@ -198,16 +199,18 @@ const VaultPage = ({ userId }: VaultPageProps) => {
     mutationFn: async ({
       goalId,
       amount,
-      purpose
+      purpose,
+      destination
     }: {
       goalId: number;
       amount: number;
       purpose?: string;
+      destination: "expense" | "return";
     }) => {
       return apiRequest(
         "POST",
         `/api/vault-goals/${goalId}/withdraw-funds`,
-        { amount, purpose }
+        { amount, purpose, destination }
       );
     },
     onSuccess: async () => {
@@ -223,6 +226,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
       setIsWithdrawingFunds(false);
       setFundAmount("");
       setWithdrawalPurpose("");
+      setWithdrawalDestination("expense");
       setSelectedGoalId(null);
     },
     onError: (error) => {
@@ -334,7 +338,8 @@ const VaultPage = ({ userId }: VaultPageProps) => {
     withdrawFundsMutation.mutate({
       goalId: selectedGoalId,
       amount,
-      purpose: withdrawalPurpose.trim() || undefined
+      purpose: withdrawalPurpose.trim() || undefined,
+      destination: withdrawalDestination
     });
   };
 
@@ -549,6 +554,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                                 setSelectedGoalId(goal.id);
                                 setFundAmount("");
                                 setWithdrawalPurpose("");
+                                setWithdrawalDestination("expense");
                                 setIsWithdrawingFunds(true);
                               }}
                               disabled={goal.currentAmount <= 0}
@@ -1088,6 +1094,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
             setSelectedGoalId(null);
             setFundAmount("");
             setWithdrawalPurpose("");
+            setWithdrawalDestination("expense");
           }
         }}
       >
@@ -1095,9 +1102,8 @@ const VaultPage = ({ userId }: VaultPageProps) => {
           <DialogHeader>
             <DialogTitle>Withdraw Funds from Goal</DialogTitle>
             <DialogDescription className="text-[#CCCCCC]">
-              Withdraw money from your savings goal.
-              This amount will be recorded as an expense without
-              deducting it again from your Monthly Savings.
+              Withdraw money from your savings goal and
+              choose where the funds should go.
             </DialogDescription>
           </DialogHeader>
           
@@ -1117,6 +1123,75 @@ const VaultPage = ({ userId }: VaultPageProps) => {
               />
             </div>
 
+            <fieldset
+              className="space-y-3"
+              disabled={withdrawFundsMutation.isPending}
+            >
+              <legend className="text-sm font-medium text-white mb-2">
+                Withdrawal Destination
+              </legend>
+
+              <label
+                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                  withdrawalDestination === "expense"
+                    ? "border-[#F44336] bg-[#F44336]/10"
+                    : "border-[#444] bg-[#2D2D2D]"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="withdrawal-destination"
+                  value="expense"
+                  checked={withdrawalDestination === "expense"}
+                  onChange={() =>
+                    setWithdrawalDestination("expense")
+                  }
+                  className="mt-1 shrink-0 accent-[#F44336]"
+                />
+
+                <div className="min-w-0">
+                  <p className="text-white text-sm font-medium">
+                    Record as Expense
+                  </p>
+
+                  <p className="text-[#999999] text-xs mt-1">
+                    Record the withdrawn amount as an expense
+                    without deducting it again from Monthly Savings.
+                  </p>
+                </div>
+              </label>
+
+              <label
+                className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                  withdrawalDestination === "return"
+                    ? "border-[#4CAF50] bg-[#4CAF50]/10"
+                    : "border-[#444] bg-[#2D2D2D]"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="withdrawal-destination"
+                  value="return"
+                  checked={withdrawalDestination === "return"}
+                  onChange={() =>
+                    setWithdrawalDestination("return")
+                  }
+                  className="mt-1 shrink-0 accent-[#4CAF50]"
+                />
+
+                <div className="min-w-0">
+                  <p className="text-white text-sm font-medium">
+                    Return to Monthly Savings
+                  </p>
+
+                  <p className="text-[#999999] text-xs mt-1">
+                    Return the withdrawn amount to your
+                    Monthly Savings for the current month.
+                  </p>
+                </div>
+              </label>
+            </fieldset>
+
             <div className="space-y-2">
               <Label htmlFor="withdrawal-purpose">
                 Purpose (Optional)
@@ -1124,15 +1199,20 @@ const VaultPage = ({ userId }: VaultPageProps) => {
               <Input
                 id="withdrawal-purpose"
                 type="text"
-                placeholder="e.g. Travel booking, medical expenses"
+                placeholder={
+                  withdrawalDestination === "expense"
+                    ? "e.g. Travel booking, medical expenses"
+                    : "e.g. Unused funds, change of plans"
+                }
                 value={withdrawalPurpose}
                 onChange={(e) => setWithdrawalPurpose(e.target.value)}
                 disabled={withdrawFundsMutation.isPending}
                 className="bg-[#2D2D2D] border-[#444] text-white"
               />
               <p className="text-xs text-[#999999]">
-                This purpose will appear in your Vault transaction
-                history and expense records.
+                {withdrawalDestination === "expense"
+                  ? "This purpose will appear in your Vault transaction history and expense records."
+                  : "This purpose will appear in your Vault transaction history and Recent Transactions."}
               </p>
             </div>
 
@@ -1162,6 +1242,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                 setSelectedGoalId(null);
                 setFundAmount("");
                 setWithdrawalPurpose("");
+                setWithdrawalDestination("expense");
               }}
               disabled={withdrawFundsMutation.isPending}
               className="bg-transparent border-[#444] text-[#CCCCCC] hover:bg-[#2D2D2D] hover:text-white"
