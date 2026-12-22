@@ -63,7 +63,8 @@ export interface IStorage {
   withdrawFundsFromGoal(
     id: number,
     amount: number,
-    purpose?: string
+    purpose?: string,
+    destination?: "expense" | "return"
   ): Promise<VaultGoal | undefined>;
 
   // Debts
@@ -1645,10 +1646,15 @@ export class DatabaseStorage implements IStorage {
   async withdrawFundsFromGoal(
     id: number,
     amount: number,
-    purpose?: string
+    purpose?: string,
+    destination: "expense" | "return" = "expense"
   ): Promise<VaultGoal | undefined> {
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new Error("Invalid amount");
+    }
+
+    if (destination !== "expense" && destination !== "return") {
+      throw new Error("Invalid withdrawal destination");
     }
 
     const existingGoal = await this.getVaultGoalById(id);
@@ -1685,12 +1691,14 @@ export class DatabaseStorage implements IStorage {
         .where(eq(vaultGoals.id, id))
         .returning();
 
-      // Record the Vault-funded expense
+      // Record the withdrawal according to its destination
       await tx.insert(vaultTransactions).values({
         userId: goal.userId,
         goalId: goal.id,
         goalName: goal.name,
-        type: "withdrawal",
+        type: destination === "return"
+          ? "return"
+          : "withdrawal",
         amount,
         purpose: purpose?.trim() || null,
         date: new Date()
