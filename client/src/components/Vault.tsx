@@ -180,12 +180,19 @@ const Vault = ({
             
             return (
               <div key={goal.id} className="mb-4">
-                <div className="flex justify-between items-center mb-1">
-                  <span className="text-white text-sm">{goal.name}</span>
-                  <span className="text-xs font-mono text-[#CCCCCC]">
+
+                <div className="flex justify-between items-center gap-2 mb-1">
+                  <span
+                    className="text-white text-xs min-w-0 truncate"
+                    title={goal.name}
+                  >
+                    {goal.name}
+                  </span>
+                  <span className="text-[11px] font-mono text-[#CCCCCC] text-right whitespace-nowrap shrink-0">
                     {formattedCurrent} / {formattedTarget}
                   </span>
                 </div>
+
                 <ProgressBar 
                   percentage={progressPercentage}
                   color={
