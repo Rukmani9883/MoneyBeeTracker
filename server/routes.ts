@@ -1176,7 +1176,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post(`${api}/vault-goals/:id/withdraw-funds`, async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
-      const { amount, purpose } = req.body ?? {};
+      const {
+        amount,
+        purpose,
+        destination = "expense"
+      } = req.body ?? {};
 
       if (
         typeof amount !== "number" ||
@@ -1198,10 +1202,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      if (
+        destination !== "expense" &&
+        destination !== "return"
+      ) {
+        return res.status(400).json({
+          message: "Invalid withdrawal destination"
+        });
+      }
+
       const updatedGoal = await storage.withdrawFundsFromGoal(
         id,
         amount,
-        purpose?.trim() || undefined
+        purpose?.trim() || undefined,
+        destination
       );
 
       if (!updatedGoal) {
@@ -1602,8 +1616,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
               break;
 
             case "return":
-              description =
-                `Returned to savings: ${transaction.goalName}`;
+              description = transaction.purpose?.trim()
+                ? `Returned to savings: ${transaction.goalName} — ${transaction.purpose.trim()}`
+                : `Returned to savings: ${transaction.goalName}`;
               break;
 
             case "deletion_expense":
