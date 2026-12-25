@@ -17,7 +17,6 @@ import { apiRequest, getUserFriendlyErrorMessage } from "@/lib/queryClient";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
-import { DialogFooter } from "@/components/ui/dialog";
 import { addMonths, format } from "date-fns";
 import { notifyFinancialDataChanged } from "@/lib/eventUtils";
 
@@ -234,7 +233,7 @@ const GoalForm = ({ userId, onClose, onSuccess }: GoalFormProps) => {
           )}
         />
 
-        <DialogFooter>
+        <div className="flex justify-end space-x-2 pt-2">
           <Button 
             type="button" 
             variant="outline" 
@@ -252,7 +251,7 @@ const GoalForm = ({ userId, onClose, onSuccess }: GoalFormProps) => {
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Create Goal
           </Button>
-        </DialogFooter>
+        </div>
       </form>
     </Form>
   );
