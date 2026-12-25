@@ -848,37 +848,64 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                 
                 {/* Desktop monthly transaction totals */}
                 <div className="hidden sm:grid sm:grid-cols-3 gap-3 mb-6">
-
-                  <div className="bg-[#2D2D2D] rounded-lg p-4">
-                    <p className="text-[#CCCCCC] text-xs mb-2">
-                      Funds Added
-                    </p>
-
-                    <p className="text-[#4CAF50] font-mono font-semibold text-lg break-all">
+                
+                  {/* Funds Added */}
+                  <div className="min-w-0 bg-[#202F24] border border-[#304D36] rounded-xl p-4 flex flex-col gap-3">
+                
+                    <div className="flex items-center gap-3">
+                      <div className="bg-[#304D36] rounded-lg p-2 shrink-0">
+                        <ArrowDownLeft className="h-5 w-5 text-[#4CAF50]" />
+                      </div>
+                
+                      <p className="text-[#CCCCCC] text-xs font-medium">
+                        Funds Added
+                      </p>
+                    </div>
+                
+                    <p className="text-[#4CAF50] font-mono font-semibold text-lg break-all mt-auto">
                       {formatCurrency(monthlyVaultAdded)}
                     </p>
+                
                   </div>
-
-                  <div className="bg-[#2D2D2D] rounded-lg p-4">
-                    <p className="text-[#CCCCCC] text-xs mb-2">
-                      Vault Expenses
-                    </p>
-
-                    <p className="text-[#F44336] font-mono font-semibold text-lg break-all">
+                
+                  {/* Vault Expenses */}
+                  <div className="min-w-0 bg-[#342323] border border-[#54302E] rounded-xl p-4 flex flex-col gap-3">
+                
+                    <div className="flex items-center gap-3">
+                      <div className="bg-[#54302E] rounded-lg p-2 shrink-0">
+                        <ArrowUpRight className="h-5 w-5 text-[#F44336]" />
+                      </div>
+                
+                      <p className="text-[#CCCCCC] text-xs font-medium">
+                        Vault Expenses
+                      </p>
+                    </div>
+                
+                    <p className="text-[#F44336] font-mono font-semibold text-lg break-all mt-auto">
                       {formatCurrency(monthlyVaultExpenses)}
                     </p>
+                
                   </div>
-
-                  <div className="bg-[#2D2D2D] rounded-lg p-4">
-                    <p className="text-[#CCCCCC] text-xs mb-2">
-                      Returned to Savings
-                    </p>
-
-                    <p className="text-[#2196F3] font-mono font-semibold text-lg break-all">
+                
+                  {/* Returned to Savings */}
+                  <div className="min-w-0 bg-[#202D38] border border-[#29455E] rounded-xl p-4 flex flex-col gap-3">
+                
+                    <div className="flex items-center gap-3">
+                      <div className="bg-[#29455E] rounded-lg p-2 shrink-0">
+                        <Wallet className="h-5 w-5 text-[#2196F3]" />
+                      </div>
+                
+                      <p className="text-[#CCCCCC] text-xs font-medium">
+                        Returned to Savings
+                      </p>
+                    </div>
+                
+                    <p className="text-[#2196F3] font-mono font-semibold text-lg break-all mt-auto">
                       {formatCurrency(monthlyVaultReturned)}
                     </p>
+                
                   </div>
-
+                
                 </div>
 
                 {vaultHistory && vaultHistory.length > 0 ? (
