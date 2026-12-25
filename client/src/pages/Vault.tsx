@@ -15,7 +15,6 @@ import {
   DialogHeader, 
   DialogTitle, 
   DialogDescription,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,7 +25,10 @@ import {
   ArrowDown,
   Trash2,
   PiggyBank,
-  History
+  History,
+  Wallet,
+  ArrowDownLeft,
+  ArrowUpRight
 } from "lucide-react";
 import GoalForm from "@/components/GoalForm";
 import { notifyFinancialDataChanged } from "@/lib/eventUtils";
@@ -786,8 +788,66 @@ const VaultPage = ({ userId }: VaultPageProps) => {
               </div>
             ) : (
               <>
-                {/* Monthly transaction totals */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+                {/* Mobile monthly transaction totals */}
+                <div className="grid grid-cols-2 gap-3 mb-6 sm:hidden">
+                
+                  {/* Returned to Savings */}
+                  <div className="col-span-2 min-w-0 bg-[#202D38] border border-[#29455E] rounded-xl p-3 flex items-center gap-3">
+                
+                    <div className="bg-[#29455E] rounded-lg p-2.5 shrink-0">
+                      <Wallet className="h-5 w-5 text-[#2196F3]" />
+                    </div>
+                
+                    <div className="flex flex-1 min-w-0 items-center justify-between gap-2">
+                      <p className="text-[#CCCCCC] text-xs font-medium">
+                        Returned to Savings
+                      </p>
+                
+                      <p className="text-[#2196F3] font-mono font-semibold text-base text-right min-w-0 break-all">
+                        {formatCurrency(monthlyVaultReturned)}
+                      </p>
+                    </div>
+                
+                  </div>
+                
+                  {/* Funds Added */}
+                  <div className="min-w-0 bg-[#202F24] border border-[#304D36] rounded-xl p-3 flex flex-col gap-2">
+                
+                    <div className="bg-[#304D36] rounded-lg p-2 w-fit">
+                      <ArrowDownLeft className="h-5 w-5 text-[#4CAF50]" />
+                    </div>
+                
+                    <p className="text-[#CCCCCC] text-xs font-medium">
+                      Funds Added
+                    </p>
+                
+                    <p className="text-[#4CAF50] font-mono font-semibold text-lg break-all mt-auto">
+                      {formatCurrency(monthlyVaultAdded)}
+                    </p>
+                
+                  </div>
+                
+                  {/* Vault Expenses */}
+                  <div className="min-w-0 bg-[#342323] border border-[#54302E] rounded-xl p-3 flex flex-col gap-2">
+                
+                    <div className="bg-[#54302E] rounded-lg p-2 w-fit">
+                      <ArrowUpRight className="h-5 w-5 text-[#F44336]" />
+                    </div>
+                
+                    <p className="text-[#CCCCCC] text-xs font-medium">
+                      Vault Expenses
+                    </p>
+                
+                    <p className="text-[#F44336] font-mono font-semibold text-lg break-all mt-auto">
+                      {formatCurrency(monthlyVaultExpenses)}
+                    </p>
+                
+                  </div>
+                
+                </div>
+                
+                {/* Desktop monthly transaction totals */}
+                <div className="hidden sm:grid sm:grid-cols-3 gap-3 mb-6">
 
                   <div className="bg-[#2D2D2D] rounded-lg p-4">
                     <p className="text-[#CCCCCC] text-xs mb-2">
@@ -822,7 +882,14 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                 </div>
 
                 {vaultHistory && vaultHistory.length > 0 ? (
-                  <div className="space-y-3">
+                  <div
+                    key={historyMonth}
+                    className={`space-y-3 ${
+                      vaultHistory.length > 4
+                        ? "max-h-[580px] md:max-h-[612px] overflow-y-auto pr-2 [scrollbar-width:thin] [scrollbar-color:#B39B30_#2D2D2D]"
+                        : ""
+                    }`}
+                  >
                     {vaultHistory.map(transaction => {
                       const isAddition =
                         transaction.type === "addition";
@@ -839,11 +906,11 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                       return (
                         <div
                           key={transaction.id}
-                          className="bg-[#2D2D2D] border border-[#444] rounded-lg p-3 md:p-4"
+                          className="bg-[#2D2D2D] border border-[#444] rounded-lg p-3 md:p-4 h-[136px] md:h-[144px] flex flex-col min-w-0"
                         >
-                          <div className="flex items-start justify-between gap-3">
-
-                            <div className="flex items-start gap-3 min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-3 flex-1 min-h-0">
+                          
+                            <div className="flex items-start gap-3 min-w-0 flex-1 h-full">
 
                               <div className={`bg-[#1E1E1E] rounded-full p-2 shrink-0 ${transactionColor}`}>
                                 {isAddition ? (
@@ -853,8 +920,8 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                                 )}
                               </div>
 
-                              <div className="min-w-0">
-                                <p className="text-white font-medium text-sm break-words">
+                              <div className="min-w-0 flex-1 h-full flex flex-col">
+                                <p className="text-white font-medium text-sm truncate shrink-0">
                                   {transaction.goalName}
                                 </p>
 
@@ -865,12 +932,12 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                                 </p>
 
                                 {transaction.purpose && (
-                                  <p className="text-[#CCCCCC] text-xs mt-2 break-words">
+                                  <p className="text-[#CCCCCC] text-xs mt-2 break-words line-clamp-2">
                                     Purpose: {transaction.purpose}
                                   </p>
                                 )}
 
-                                <p className="text-[#999999] text-xs mt-2">
+                                <p className="text-[#999999] text-xs mt-auto pt-2 shrink-0">
                                   {formatTransactionDate(
                                     transaction.date
                                   )}
@@ -1059,7 +1126,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
             )}
           </div>
           
-          <DialogFooter>
+          <div className="flex justify-end space-x-2 pt-2">
             <Button 
               variant="outline" 
               onClick={() => {
@@ -1079,7 +1146,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
             >
               {addFundsMutation.isPending ? "Processing..." : "Add Funds"}
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 
@@ -1234,7 +1301,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
             )}
           </div>
           
-          <DialogFooter>
+          <div className="flex justify-end space-x-2 pt-2">
             <Button 
               variant="outline" 
               onClick={() => {
@@ -1256,7 +1323,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
             >
               {withdrawFundsMutation.isPending ? "Processing..." : "Withdraw Funds"}
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 
