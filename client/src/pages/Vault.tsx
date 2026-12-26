@@ -864,6 +864,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
 
               <Input
                 type="month"
+                dir="ltr"
                 aria-label="Select transaction history month"
                 value={historyMonth}
                 min="1900-01"
@@ -873,7 +874,12 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                     setHistoryMonth(e.target.value);
                   }
                 }}
-                className="bg-[#2D2D2D] border-[#444] text-white w-full sm:w-44 shrink-0"
+                className="bg-[#2D2D2D] border-[#444] text-white w-full sm:w-44 shrink-0 text-left
+                  [&::-webkit-datetime-edit]:flex-1
+                  [&::-webkit-datetime-edit]:text-left
+                  [&::-webkit-calendar-picker-indicator]:ml-auto
+                  [&::-webkit-calendar-picker-indicator]:mr-0
+                  [&::-webkit-calendar-picker-indicator]:cursor-pointer"
               />
             </div>
           </CardHeader>
