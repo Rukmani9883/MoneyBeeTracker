@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useReducedMotion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Header from "@/components/Header";
@@ -48,6 +48,123 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+
+function ExpandableVaultPurpose({
+  purpose,
+}: {
+  purpose?: string | null;
+}) {
+  const fullText = purpose?.trim()
+    ? `Purpose: ${purpose.trim()}`
+    : "No purpose";
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLSpanElement>(null);
+
+  const [expanded, setExpanded] = useState(false);
+  const [visibleText, setVisibleText] = useState(fullText);
+  const [hasOverflow, setHasOverflow] = useState(false);
+
+  useEffect(() => {
+    setExpanded(false);
+  }, [fullText]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const measure = measureRef.current;
+
+    if (!container || !measure) return;
+
+    const updateVisibleText = () => {
+      const availableWidth = container.clientWidth;
+
+      if (availableWidth <= 0) return;
+
+      measure.textContent = fullText;
+
+      if (measure.getBoundingClientRect().width <= availableWidth) {
+        setVisibleText(fullText);
+        setHasOverflow(false);
+        return;
+      }
+
+      const words = fullText.split(/\s+/);
+      let shortened = "";
+
+      for (const word of words) {
+        const candidate = shortened
+          ? `${shortened} ${word}`
+          : word;
+
+        measure.textContent = `${candidate}...more`;
+
+        if (
+          measure.getBoundingClientRect().width >
+          availableWidth
+        ) {
+          break;
+        }
+
+        shortened = candidate;
+      }
+
+      setVisibleText(shortened);
+      setHasOverflow(true);
+    };
+
+    updateVisibleText();
+
+    const observer = new ResizeObserver(updateVisibleText);
+    observer.observe(container);
+
+    return () => observer.disconnect();
+  }, [fullText]);
+
+  return (
+    <>
+      {/* Mobile purpose */}
+      <div
+        ref={containerRef}
+        className="relative min-w-0 text-[#CCCCCC] text-xs leading-4 md:hidden"
+      >
+        <span
+          ref={measureRef}
+          aria-hidden="true"
+          className="absolute invisible pointer-events-none whitespace-pre w-max"
+        />
+
+        <div
+          className={
+            expanded
+              ? "break-words"
+              : "whitespace-nowrap overflow-hidden"
+          }
+        >
+          {expanded ? fullText : visibleText}
+
+          {hasOverflow && (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(value => !value)}
+              className="text-[#C9B96B] text-xs font-normal hover:text-[#E0CF80] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#C9B96B]"
+            >
+              {expanded ? "...less" : "...more"}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Desktop purpose */}
+      <p
+        className="hidden md:block text-[#CCCCCC] text-xs leading-4 truncate"
+        title={fullText}
+      >
+        {fullText}
+      </p>
+    </>
+  );
+}
 
 interface VaultPageProps {
   userId: number;
@@ -913,7 +1030,7 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                     key={historyMonth}
                     className={`space-y-3 ${
                       vaultHistory.length > 4
-                        ? "max-h-[580px] md:max-h-[612px] overflow-y-auto pr-2 [scrollbar-width:thin] [scrollbar-color:#B39B30_#2D2D2D]"
+                        ? "max-h-[500px] md:max-h-[532px] overflow-y-auto pr-2 [scrollbar-width:thin] [scrollbar-color:#B39B30_#2D2D2D]"
                         : ""
                     }`}
                   >
@@ -933,53 +1050,57 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                       return (
                         <div
                           key={transaction.id}
-                          className="bg-[#2D2D2D] border border-[#444] rounded-lg p-3 md:p-4 h-[136px] md:h-[144px] flex flex-col min-w-0"
+                          className="bg-[#2D2D2D] border border-[#444] rounded-lg p-3 md:p-4 min-h-[116px] md:min-h-[124px] min-w-0"
                         >
-                          <div className="flex items-start justify-between gap-3 flex-1 min-h-0">
-                          
-                            <div className="flex items-start gap-3 min-w-0 flex-1 h-full">
-
-                              <div className={`bg-[#1E1E1E] rounded-full p-2 shrink-0 ${transactionColor}`}>
-                                {isAddition ? (
-                                  <ArrowUp className="h-4 w-4" />
-                                ) : (
-                                  <ArrowDown className="h-4 w-4" />
-                                )}
-                              </div>
-
-                              <div className="min-w-0 flex-1 h-full flex flex-col">
-                                <p className="text-white font-medium text-sm truncate shrink-0">
-                                  {transaction.goalName}
-                                </p>
-
-                                <p className={`text-xs mt-1 ${transactionColor}`}>
-                                  {getTransactionLabel(
-                                    transaction.type
-                                  )}
-                                </p>
-
-                                {transaction.purpose && (
-                                  <p className="text-[#CCCCCC] text-xs mt-2 break-words line-clamp-2">
-                                    Purpose: {transaction.purpose}
-                                  </p>
-                                )}
-
-                                <p className="text-[#999999] text-xs mt-auto pt-2 shrink-0">
-                                  {formatTransactionDate(
-                                    transaction.date
-                                  )}
-                                </p>
-                              </div>
-
-                            </div>
-
-                            <span className={`font-mono font-semibold text-sm text-right max-w-[45%] break-all ${transactionColor}`}>
-                              {isAddition ? "+" : "-"}
-                              {formatCurrency(
-                                transaction.amount
+                          <div className="flex items-start gap-3 min-w-0">
+                      
+                            <div
+                              className={`bg-[#1E1E1E] rounded-full p-2 shrink-0 ${transactionColor}`}
+                            >
+                              {isAddition ? (
+                                <ArrowUp className="h-4 w-4" />
+                              ) : (
+                                <ArrowDown className="h-4 w-4" />
                               )}
-                            </span>
-
+                            </div>
+                      
+                            <div className="flex-1 min-w-0">
+                      
+                              <div className="flex items-start justify-between gap-2">
+                      
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-white font-medium text-sm leading-5 truncate">
+                                    {transaction.goalName}
+                                  </p>
+                      
+                                  <p
+                                    className={`text-xs leading-4 mt-1 ${transactionColor}`}
+                                  >
+                                    {getTransactionLabel(transaction.type)}
+                                  </p>
+                                </div>
+                      
+                                <span
+                                  className={`font-mono font-semibold text-sm text-right max-w-[45%] break-all ${transactionColor}`}
+                                >
+                                  {isAddition ? "+" : "-"}
+                                  {formatCurrency(transaction.amount)}
+                                </span>
+                      
+                              </div>
+                      
+                              <div className="mt-2">
+                                <ExpandableVaultPurpose
+                                  purpose={transaction.purpose}
+                                />
+                              </div>
+                      
+                              <p className="text-[#999999] text-xs leading-4 mt-2">
+                                {formatTransactionDate(transaction.date)}
+                              </p>
+                      
+                            </div>
+                      
                           </div>
                         </div>
                       );
