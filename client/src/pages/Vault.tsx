@@ -874,11 +874,13 @@ const VaultPage = ({ userId }: VaultPageProps) => {
                     setHistoryMonth(e.target.value);
                   }
                 }}
-                className="bg-[#2D2D2D] border-[#444] text-white w-full sm:w-44 shrink-0 text-left
-                  [&::-webkit-datetime-edit]:flex-1
+                className="relative bg-[#2D2D2D] border-[#444] text-white w-full sm:w-44 shrink-0 text-left pr-10
                   [&::-webkit-datetime-edit]:text-left
-                  [&::-webkit-calendar-picker-indicator]:ml-auto
-                  [&::-webkit-calendar-picker-indicator]:mr-0
+                  [&::-webkit-calendar-picker-indicator]:absolute
+                  [&::-webkit-calendar-picker-indicator]:right-3
+                  [&::-webkit-calendar-picker-indicator]:top-1/2
+                  [&::-webkit-calendar-picker-indicator]:-translate-y-1/2
+                  [&::-webkit-calendar-picker-indicator]:m-0
                   [&::-webkit-calendar-picker-indicator]:cursor-pointer"
               />
             </div>
