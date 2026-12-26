@@ -215,7 +215,7 @@ expenses?.forEach((expense) => {
         </div>
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-          <Card className="bg-[#1E1E1E] border-[#2D2D2D] col-span-1 lg:col-span-2">
+          <Card className="bg-[#1E1E1E] border-[#2D2D2D] col-span-1 lg:col-span-2 min-w-0">
             <CardHeader className="flex flex-row items-center justify-between gap-2 p-3 md:p-6 pb-2 md:pb-2">
               <CardTitle className="text-white text-lg md:text-xl font-semibold">
                 Expense Overview
@@ -277,7 +277,10 @@ expenses?.forEach((expense) => {
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0 flex-1">
-                              <h4 className="font-medium text-white break-words">
+                              <h4
+                                className="font-medium text-white truncate"
+                                title={expense.name}
+                              >
                                 {expense.name}
                               </h4>
                 
@@ -351,7 +354,14 @@ expenses?.forEach((expense) => {
                         <TableBody>
                           {expenses.map((expense) => (
                             <TableRow key={expense.id} className="border-b border-[#2D2D2D]">
-                              <TableCell className="font-medium text-white">{expense.name}</TableCell>
+                              <TableCell className="font-medium text-white max-w-[160px] xl:max-w-[220px] 2xl:max-w-[280px]">
+                                <div
+                                  className="truncate"
+                                  title={expense.name}
+                                >
+                                  {expense.name}
+                                </div>
+                              </TableCell>
                               <TableCell className="text-[#CCCCCC]">{expense.category}</TableCell>
                               <TableCell className="text-[#CCCCCC]">{formatDateRelative(expense.date)}</TableCell>
                               <TableCell className="text-right font-mono text-[#F44336]">
@@ -576,7 +586,7 @@ expenses?.forEach((expense) => {
             </CardContent>
           </Card>
 
-          <Card className="bg-[#1E1E1E] border-[#2D2D2D]">
+          <Card className="bg-[#1E1E1E] border-[#2D2D2D] min-w-0">
             <CardHeader>
               <CardTitle className="text-white text-xl font-semibold">Expense Summary</CardTitle>
             </CardHeader>
@@ -593,9 +603,17 @@ expenses?.forEach((expense) => {
                     <div className="space-y-3">
                       {chartData.slice(0, 3).map((category, index) => (
                         <div key={index}>
-                          <div className="flex justify-between text-sm mb-1">
-                            <span className="text-white">{category.name}</span>
-                            <span className="text-white font-mono">{formatCurrency(category.value)}</span>
+                          <div className="flex justify-between items-center gap-2 text-sm mb-1 min-w-0">
+                            <span
+                              className="text-white min-w-0 flex-1 truncate"
+                              title={category.name}
+                            >
+                              {category.name}
+                            </span>
+                          
+                            <span className="text-white font-mono text-right shrink-0 max-w-[50%] break-all">
+                              {formatCurrency(category.value)}
+                            </span>
                           </div>
                           <div className="h-2 bg-[#2D2D2D] rounded-full overflow-hidden">
                             <div 
@@ -616,12 +634,26 @@ expenses?.forEach((expense) => {
                     {expenses && expenses.length > 0 ? (
                       <div className="space-y-3">
                         {expenses.slice(0, 4).map((expense) => (
-                          <div key={expense.id} className="flex justify-between items-center">
-                            <div>
-                              <p className="text-white text-sm">{expense.name}</p>
-                              <p className="text-[#999999] text-xs">{formatDateRelative(expense.date)}</p>
+                          <div
+                            key={expense.id}
+                            className="flex justify-between items-center gap-3 min-w-0"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p
+                                className="text-white text-sm truncate"
+                                title={expense.name}
+                              >
+                                {expense.name}
+                              </p>
+                        
+                              <p className="text-[#999999] text-xs">
+                                {formatDateRelative(expense.date)}
+                              </p>
                             </div>
-                            <p className="text-[#F44336] font-mono">{formatCurrency(expense.amount)}</p>
+                        
+                            <p className="text-[#F44336] font-mono text-sm text-right shrink-0 max-w-[50%] break-all">
+                              {formatCurrency(expense.amount)}
+                            </p>
                           </div>
                         ))}
                       </div>
